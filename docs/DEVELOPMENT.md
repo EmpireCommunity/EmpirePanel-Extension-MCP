@@ -114,7 +114,7 @@ Source maps are left out of the archive (they can embed the sources).
 Copy the `.pteroext` to the panel host, then:
 
 ```sh
-php artisan p:extension:install empire-mcp-0.1.2.pteroext --enable
+php artisan p:extension:install empire-mcp-0.1.3.pteroext --enable
 ```
 
 `--enable` runs the extension's migrations. Alternatively, upload the archive in **Admin -> Extensions** and enable it

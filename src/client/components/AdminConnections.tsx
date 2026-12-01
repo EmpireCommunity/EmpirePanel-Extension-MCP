@@ -1,11 +1,13 @@
 import { useMessages } from '../messages';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Dialog, Input, Spinner, fromNow, httpErrorToHuman, toast } from '@pterodactyl/sdk';
+import { Button, Card, Dialog, Input, Spinner, httpErrorToHuman, toast } from '@pterodactyl/sdk';
+import { useDates } from '../dates';
 import { deleteAdminConnection, getAdminConnections, type AdminConnection } from '../api';
 
 export default function AdminConnections() {
     const { t } = useMessages();
+    const { ago, abs } = useDates();
     const queryClient = useQueryClient();
     const [page, setPage] = useState(1);
     const [filter, setFilter] = useState('');
@@ -64,8 +66,8 @@ export default function AdminConnections() {
                                     <tr key={c.id} className={'emcp:border-t emcp:border-border'}>
                                         <td className={'emcp:py-2'}>{userOf(c)}</td>
                                         <td>{c.client_name}</td>
-                                        <td>{fromNow(c.created_at)}</td>
-                                        <td>{c.last_used_at ? fromNow(c.last_used_at) : t('common.never')}</td>
+                                        <td title={abs(c.created_at)}>{ago(c.created_at)}</td>
+                                        <td title={c.last_used_at ? abs(c.last_used_at) : undefined}>{c.last_used_at ? ago(c.last_used_at) : t('common.never')}</td>
                                         <td className={'emcp:text-right'}>
                                             <Button.Danger size={'xsmall'} isSecondary onClick={() => setTarget(c)}>
                                                 {t('admin.connections.revoke')}

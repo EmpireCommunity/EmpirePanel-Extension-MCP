@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-12-01
+
+### Changed
+
+- "Connected agents" and "Recent agent actions" now have real column headers (like the panel's API keys list) instead
+  of an empty header row.
+- "Recent agent actions" shows the latest 10 and a "Show more" button adds 10 more (newest first).
+- Relative times ("2 minutes ago") and the absolute-date tooltips now follow the extension's resolved language
+  (`Intl`, Portuguese as pt-BR) instead of always being English. The agent's IP is its own line instead of being
+  glued to the last-used text.
+
 ## [0.1.2] - 2026-12-01
 
 ### Changed

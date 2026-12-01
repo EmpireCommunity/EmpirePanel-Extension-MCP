@@ -12,15 +12,16 @@ import {
     RowActions,
     Spinner,
     Table,
-    fromNow,
     httpErrorToHuman,
     toast,
     type TableColumn,
 } from '@pterodactyl/sdk';
+import { useDates } from '../dates';
 import { deleteConnection, getConnections, keys, type Connection } from '../api';
 
 export default function ConnectionsCard() {
     const { t } = useMessages();
+    const { ago, abs } = useDates();
     const queryClient = useQueryClient();
     const [target, setTarget] = useState<Connection | null>(null);
     const list = useQuery({ queryKey: keys.connections, queryFn: getConnections });
@@ -40,18 +41,31 @@ export default function ConnectionsCard() {
         () => [
             {
                 id: 'client',
-                label: <span className={'emcp:sr-only'}>{t('account.connections.title')}</span>,
+                label: t('account.connections.col_agent'),
                 cell: (connection) => (
                     <div className={'emcp:min-w-40'}>
                         <p className={'emcp:m-0 emcp:truncate emcp:font-medium'}>{connection.client_name}</p>
-                        <p className={'emcp:m-0 emcp:mt-0.5 emcp:text-xs emcp:text-muted-foreground'}>
-                            {connection.last_used_at
-                                ? t('account.connections.last_used', { when: fromNow(connection.last_used_at) })
-                                : t('account.connections.connected', { when: fromNow(connection.created_at) })}
-                            {connection.last_ip ? ` · ${t('account.connections.ip', { ip: connection.last_ip })}` : ''}
-                        </p>
+                        {connection.last_ip && (
+                            <p className={'emcp:m-0 emcp:mt-0.5 emcp:text-xs emcp:text-muted-foreground'}>
+                                {t('account.connections.ip', { ip: connection.last_ip })}
+                            </p>
+                        )}
                     </div>
                 ),
+            },
+            {
+                id: 'last_used_at',
+                label: t('account.connections.col_last_used'),
+                cell: (connection) => {
+                    const when = connection.last_used_at ?? connection.created_at;
+                    return (
+                        <span className={'emcp:whitespace-nowrap emcp:text-xs emcp:text-muted-foreground'} title={abs(when)}>
+                            {connection.last_used_at
+                                ? ago(connection.last_used_at)
+                                : t('account.connections.connected', { when: ago(connection.created_at) })}
+                        </span>
+                    );
+                },
             },
             {
                 id: 'actions',
@@ -67,7 +81,7 @@ export default function ConnectionsCard() {
                 cellClassName: 'emcp:text-right',
             },
         ],
-        [t]
+        [t, ago, abs]
     );
 
     return (

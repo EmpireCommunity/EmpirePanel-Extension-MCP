@@ -7,7 +7,7 @@ the browser (OAuth), and every user decides what their agent may do. Administrat
 
 > Português: [docs/README.pt-BR.md](docs/README.pt-BR.md)
 
-**Status:** `0.1.2`, in development. Not ready for production.
+**Status:** `0.1.3`, in development. Not ready for production.
 
 ## How it works (for users)
 

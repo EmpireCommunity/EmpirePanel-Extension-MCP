@@ -137,9 +137,10 @@ return [
         'connections' => [
             'title' => 'Connected agents',
             'empty' => 'No agent is connected yet.',
-            'last_used' => 'Last used :when',
             'connected' => 'Connected :when',
-            'ip' => 'from :ip',
+            'col_agent' => 'Agent',
+            'col_last_used' => 'Last used',
+            'ip' => 'From :ip',
             'disconnect' => 'Disconnect',
             'confirm_title' => 'Disconnect this agent?',
             'confirm_body' => ':client will lose access right away. You can connect it again at any time.',
@@ -152,6 +153,9 @@ return [
             'ok' => 'Done',
             'failed' => 'Failed',
             'no_server' => 'No server',
+            'col_action' => 'Action',
+            'col_when' => 'When',
+            'show_more' => 'Show more',
         ],
     ],
 
