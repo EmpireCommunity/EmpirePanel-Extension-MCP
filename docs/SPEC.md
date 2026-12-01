@@ -148,8 +148,14 @@ Issuer = resource = `{APP_URL}/mcp`.
 with a letter), so `EmpireMcpProvider::boot()` adds these five as plain `Route::match(['GET','OPTIONS'], …)` routes (CORS
 middleware, `throttle:120,1`, no session, no CSRF). The panel's SPA catch-all is a fallback route, so they win; they survive
 `php artisan route:cache`; `tests/OAuth/discovery.php` proves both on beta.4. The `/mcp/.well-known/...` copies above stay
-valid. **The reverse-proxy rewrite is therefore optional**: `docs/reverse-proxy.md` keeps nginx/Traefik/Caddy/Apache snippets
-only as a fallback for setups where a web server answers `/.well-known/` itself (for example from a static directory).
+valid. **An outer reverse-proxy rewrite is therefore optional**: `docs/reverse-proxy.md` keeps Traefik/Caddy/Apache/nginx
+snippets only as a fallback for setups where a proxy answers `/.well-known/` itself (for example from a static directory).
+**Caveat (found on the first real install, beta.4, official Docker image):** the panel's own nginx config
+(`/etc/nginx/http.d/panel.conf`, from `.github/docker/default.conf`; the documented native config is the same) has
+`location ~ /\. { deny all; }`, which returns 403 for `/.well-known/...` and `/mcp/.well-known/...` before PHP runs, so
+discovery fails even though the routes exist (`/mcp` itself works). Three `^~` prefix locations that `try_files` to
+`/index.php` fix it (verified live: discovery 200 JSON, `/.env` still 403, `/mcp/.env` falls through to the SPA page); they
+are a required install step, documented in `docs/reverse-proxy.md`.
 
 **What was built, where it differs from the first plan**
 - Discovery, `register`, `token` and `revoke` run through `src/Http/Middleware/OAuthCors.php` (`Access-Control-Allow-Origin: *`,

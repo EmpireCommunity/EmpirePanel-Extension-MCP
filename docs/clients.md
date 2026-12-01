@@ -107,9 +107,12 @@ API Credentials** and send it as `Authorization: Bearer ptlc_...`; treat it like
 
 ## Troubleshooting
 
-- *The browser says the page cannot be found / the client says "discovery failed"*: the extension serves its own
-  discovery documents, so this usually means a proxy or web server in front of the panel answers `/.well-known/` itself.
-  Ask your admin to check it (the optional rewrites in [reverse-proxy.md](reverse-proxy.md) are the fallback).
+- *403 on `/.well-known/...`, or the client says "discovery failed"*: the panel's own nginx denies dotfile paths
+  (`location ~ /\. { deny all; }`), which blocks OAuth discovery. Ask your admin to add the required blocks from
+  [reverse-proxy.md](reverse-proxy.md) ("Required: the panel's own nginx") and reload nginx. The admin can check with
+  `curl -s https://panel.example.com/.well-known/oauth-authorization-server/mcp` (must return JSON with the issuer).
+  If it returns HTML or a 404 instead, a proxy or web server in front of the panel is answering `/.well-known/`
+  (see the optional rewrites in the same file).
 - *"Two-factor authentication required"*: the panel requires 2FA for your account; turn it on in your account settings
   and connect again.
 - *"Not allowed"*: the admin has not enabled MCP for your account (Admin → MCP).

@@ -14,8 +14,12 @@ All notable changes to this project are documented here. The format follows
   with consent screen, token (rotating refresh tokens), revoke. One panel Client API key per connection.
 - **Discovery served by the extension itself**: `/.well-known/oauth-protected-resource[/mcp]`,
   `/.well-known/oauth-authorization-server[/mcp]` and `/.well-known/openid-configuration/mcp` are plain routes added
-  from the provider (they win over the panel's SPA catch-all and survive `route:cache`). The reverse-proxy step is now
-  optional (fallback only).
+  from the provider (they win over the panel's SPA catch-all and survive `route:cache`). Rewrites in an outer reverse
+  proxy are optional (fallback only).
+- **Required install step, found on the first real install (Pterodactyl 2.0.0-beta.4, official Docker image):** the
+  panel's own nginx has `location ~ /\. { deny all; }`, which returns 403 for `/.well-known/...` and
+  `/mcp/.well-known/...`, so OAuth discovery fails. Three `^~` locations before `location ~ \.php$` fix it; documented in
+  `docs/reverse-proxy.md` (new top section), both READMEs and `docs/clients.md` troubleshooting, with a `curl` check.
 - OAuth hardening: RFC 9207 `iss` on every authorization response and in the metadata, strict RFC 8707 `resource`
   (`invalid_target`), backslash and non-ASCII-host redirect URIs refused, `client_name` charset, never-used clients
   purged after 2 days, refresh rotation kills older access tokens.

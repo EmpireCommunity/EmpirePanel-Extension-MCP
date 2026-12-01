@@ -1,10 +1,54 @@
-# Reverse proxy setup (optional fallback)
+# Web server setup
 
-**You normally do not need anything on this page.** The extension registers the root-level discovery routes itself (plain
-routes added from its provider, ahead of the panel's SPA catch-all; tested on panel 2.0.0-beta.4 with live and cached routes).
-Run the check at the bottom first. Use the rewrites below only if a proxy or web server in front of the panel answers
+## Required: the panel's own nginx
+
+The extension registers the root-level discovery routes itself (plain routes added from its provider, ahead of the
+panel's SPA catch-all). But the panel's own nginx config, in both the official Docker image
+(`ghcr.io/pterodactyl/panel`) and the documented native install, contains:
+
+```nginx
+location ~ /\. { deny all; }
+```
+
+That returns **403** for `/.well-known/...` and `/mcp/.well-known/...` before the request reaches PHP, so OAuth discovery
+fails (`/mcp` itself still works). Add the blocks below **before** the `location ~ \.php$` block. Prefix (`^~`) matches
+take priority over regex locations, so they skip the dotfile deny; everything still goes to PHP, and other dotfiles
+(`/.env`) stay denied.
+
+```nginx
+    # EmpirePanel MCP: OAuth discovery and MCP routes. Prefix (^~) matches skip the dotfile deny below,
+    # which would otherwise block /.well-known/ and /mcp/.well-known/. Everything still goes to PHP.
+    location ^~ /.well-known/oauth- {
+        try_files $uri /index.php?$query_string;
+    }
+    location ^~ /.well-known/openid-configuration {
+        try_files $uri /index.php?$query_string;
+    }
+    location ^~ /mcp/ {
+        try_files $uri /index.php?$query_string;
+    }
+```
+
+**Docker image.** The config is `/etc/nginx/http.d/panel.conf` inside the container. It lives in the
+`/etc/nginx/http.d` volume and is created from `.github/docker/default.conf` only when missing, so your edit persists
+across upgrades and re-creation (and an updated default will not overwrite it). Edit it (for example with
+`docker exec -it <panel> vi /etc/nginx/http.d/panel.conf`, or on the host side of the volume), then:
+
+```bash
+docker exec <panel> nginx -t && docker exec <panel> nginx -s reload
+```
+
+**Native install.** Edit the panel's nginx site file (for example `/etc/nginx/sites-available/pterodactyl.conf`), add the
+blocks before `location ~ \.php$`, then `nginx -t && systemctl reload nginx`.
+
+Verified live on 2.0.0-beta.4 (Docker image): discovery returns JSON 200, `/.env` stays 403, `/mcp/.env` falls through to
+the panel's SPA page. Run the check at the bottom of this page.
+
+# Reverse proxy in front of the panel (optional fallback)
+
+**The rest of this page is optional.** Use the rewrites below only if a proxy or web server in front of the panel answers
 `/.well-known/` before the request reaches the panel (a static `.well-known` directory, a catch-all `location`, a CDN
-rule), which shows up as HTML or a 404 instead of JSON.
+rule), which shows up as HTML or a 404 instead of JSON. A 403 means the panel's own nginx step above is missing.
 
 EmpirePanel MCP serves its OAuth discovery documents both under `/mcp/.well-known/...` and at the site root. Strict MCP clients (following RFC
 9728 / RFC 8414 path rules for a server at `/mcp`) request them at the **site root** instead:
@@ -104,7 +148,7 @@ curl -s https://panel.example.com/.well-known/oauth-authorization-server/mcp
 ```
 
 It must return JSON that contains `"issuer": "https://panel.example.com/mcp"`. If you get HTML (the panel's web page)
-or a 404, the rewrite is not active. Also check:
+or a 404, a proxy rewrite is not active; a 403 means the panel's own nginx blocks are missing (top of this page). Also check:
 
 ```bash
 curl -s https://panel.example.com/.well-known/oauth-protected-resource/mcp   # "resource": "https://panel.example.com/mcp"

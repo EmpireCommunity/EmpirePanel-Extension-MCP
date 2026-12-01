@@ -70,7 +70,7 @@ desconecta o agente quando quiser. As instruções de cada programa estão em [c
 
 - Painel Pterodactyl **2.0.0-beta.2 ou mais novo** (testado na 2.0.0-beta.4), PHP 8.3+.
 - O painel precisa abrir por HTTPS no endereço `APP_URL`.
-- Não precisa mexer no proxy reverso: a extensão responde sozinha os documentos de login (veja abaixo).
+- É preciso fazer uma mudança pequena no nginx do próprio painel (veja "Obrigatório: o nginx do painel" abaixo).
 
 ## Instalação
 
@@ -88,15 +88,38 @@ Se o painel roda em Docker, mantenha `/app/extensions` e `/app/public/assets/ext
 some quando o contêiner for recriado (o exemplo de Compose do painel já faz isso). Os usuários precisam recarregar a
 página do painel depois da instalação.
 
-### Passo do proxy reverso (opcional)
+### Obrigatório: o nginx do painel
 
 Alguns programas MCP procuram os documentos de login (OAuth) na **raiz do site** (`/.well-known/oauth-protected-resource/mcp`,
 `/.well-known/oauth-authorization-server/mcp`, `/.well-known/openid-configuration/mcp` e os dois primeiros sem `/mcp`). A
-extensão registra essas rotas por conta própria, antes da rota genérica do painel, então **não é preciso mexer no proxy**
-(verificado no 2.0.0-beta.4, com e sem `php artisan route:cache`). Teste com
-`curl -s https://painel.exemplo.com/.well-known/oauth-authorization-server/mcp`. Se voltar HTML ou 404 (um proxy ou servidor
-web respondendo `/.well-known/` por conta própria, por exemplo uma pasta estática), use as regras de reescrita para nginx,
-Traefik, Caddy e Apache em [reverse-proxy.md](reverse-proxy.md) (em inglês) como alternativa.
+extensão responde essas rotas sozinha, mas o nginx do próprio painel (a imagem oficial do Docker e a configuração
+documentada para instalação nativa) tem a regra `location ~ /\. { deny all; }`, que devolve **403** para `/.well-known/...`
+e `/mcp/.well-known/...` antes de chegar no PHP. O `/mcp` em si funciona; só o login (OAuth) falha. Coloque estes blocos
+na configuração do nginx do painel, **antes** do bloco `location ~ \.php$`:
+
+```nginx
+    # EmpirePanel MCP: OAuth discovery and MCP routes. Prefix (^~) matches skip the dotfile deny below,
+    # which would otherwise block /.well-known/ and /mcp/.well-known/. Everything still goes to PHP.
+    location ^~ /.well-known/oauth- {
+        try_files $uri /index.php?$query_string;
+    }
+    location ^~ /.well-known/openid-configuration {
+        try_files $uri /index.php?$query_string;
+    }
+    location ^~ /mcp/ {
+        try_files $uri /index.php?$query_string;
+    }
+```
+
+Depois teste e recarregue (imagem Docker: `docker exec <painel> nginx -t && docker exec <painel> nginx -s reload`). Onde fica
+o arquivo e os detalhes estão em [reverse-proxy.md](reverse-proxy.md) (em inglês). Para conferir:
+
+```bash
+curl -s https://painel.exemplo.com/.well-known/oauth-authorization-server/mcp
+```
+
+Tem que voltar um JSON com o `issuer`. Se voltar 403, HTML ou 404, falta este passo. As regras para um proxy na frente do
+painel (Traefik, Caddy, Apache) são opcionais e estão no mesmo arquivo.
 
 ### Primeira configuração
 

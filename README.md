@@ -70,7 +70,7 @@ on the same screen. Per-client instructions are in [docs/clients.md](docs/client
 
 - Pterodactyl panel **2.0.0-beta.2 or newer** (tested on 2.0.0-beta.4), PHP 8.3+.
 - The panel must be reachable over HTTPS at its `APP_URL`.
-- No reverse-proxy changes are needed: the extension serves its own OAuth discovery documents (see below).
+- One small change in the panel's own nginx config is required (see "Required: the panel's own nginx" below).
 
 ## Install
 
@@ -88,15 +88,38 @@ If you run the panel in Docker, keep `/app/extensions` and `/app/public/assets/e
 extension disappears when the container is recreated (the panel's example Compose file already does this). Users must
 reload the panel after the install.
 
-### Reverse proxy step (optional)
+### Required: the panel's own nginx
 
 Strict MCP clients ask for their OAuth discovery documents at the **site root** (`/.well-known/oauth-protected-resource/mcp`,
 `/.well-known/oauth-authorization-server/mcp`, `/.well-known/openid-configuration/mcp` and the same two without `/mcp`).
-The extension registers those routes itself, ahead of the panel's catch-all, so **no proxy rewrite is needed**
-(verified on 2.0.0-beta.4, with and without `php artisan route:cache`). Check with
-`curl -s https://panel.example.com/.well-known/oauth-authorization-server/mcp`. If that returns HTML or a 404 (a proxy or
-web server answering `/.well-known/` itself, for example a static directory), use the rewrite snippets for nginx, Traefik, Caddy
-and Apache in [docs/reverse-proxy.md](docs/reverse-proxy.md) as a fallback.
+The extension serves those routes itself, but the panel's own nginx config (the official Docker image and the documented
+native config) has `location ~ /\. { deny all; }`, which answers **403** for `/.well-known/...` and
+`/mcp/.well-known/...` before PHP sees them. `/mcp` itself works, so only OAuth discovery fails. Add these blocks to the
+panel's nginx config, **before** the `location ~ \.php$` block:
+
+```nginx
+    # EmpirePanel MCP: OAuth discovery and MCP routes. Prefix (^~) matches skip the dotfile deny below,
+    # which would otherwise block /.well-known/ and /mcp/.well-known/. Everything still goes to PHP.
+    location ^~ /.well-known/oauth- {
+        try_files $uri /index.php?$query_string;
+    }
+    location ^~ /.well-known/openid-configuration {
+        try_files $uri /index.php?$query_string;
+    }
+    location ^~ /mcp/ {
+        try_files $uri /index.php?$query_string;
+    }
+```
+
+Then test and reload (Docker image: `docker exec <panel> nginx -t && docker exec <panel> nginx -s reload`). Where the file
+lives and the details are in [docs/reverse-proxy.md](docs/reverse-proxy.md). Check:
+
+```bash
+curl -s https://panel.example.com/.well-known/oauth-authorization-server/mcp
+```
+
+It must return JSON that contains the `issuer`. A 403, HTML or a 404 means the step is missing. Rewrites for a proxy in
+front of the panel (Traefik, Caddy, Apache) are optional and also in that file.
 
 ### First configuration
 
