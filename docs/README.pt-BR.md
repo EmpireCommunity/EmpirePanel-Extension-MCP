@@ -84,6 +84,10 @@ Baixe o arquivo `.pteroext` na página de versões e então faça uma destas op�
   chown -R www-data:www-data /var/www/pterodactyl/extensions /var/www/pterodactyl/public/assets/extensions
   ```
 
+Para **atualizar** para uma versão nova, instale o arquivo novo com `--replace` (configurações, conexões e o estado
+ligado/desligado são mantidos): `php artisan p:extension:install /caminho/para/empire-mcp-<nova>.pteroext --replace`.
+Na imagem Docker oficial o usuário do servidor web é `nginx`: use `chown -R nginx:nginx /app/extensions /app/public/assets/extensions`.
+
 Se o painel roda em Docker, mantenha `/app/extensions` e `/app/public/assets/extensions` em volumes, senão a extensão
 some quando o contêiner for recriado (o exemplo de Compose do painel já faz isso). Os usuários precisam recarregar a
 página do painel depois da instalação.
