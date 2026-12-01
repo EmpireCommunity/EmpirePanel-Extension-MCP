@@ -1,5 +1,7 @@
 # EmpirePanel MCP
 
+![EmpirePanel MCP](../marketing/readme/social-preview.png)
+
 Uma extensão para o painel [Pterodactyl 2.0](https://pterodactyl.io) que transforma o seu painel em um servidor
 [MCP](https://modelcontextprotocol.io) remoto. Os usuários do painel conectam um agente de IA (Claude Code, Claude
 Desktop, Cursor, VS Code, Codex e outros) aos servidores de jogo que já podem usar. O login é feito no navegador
@@ -18,6 +20,26 @@ Desktop, Cursor, VS Code, Codex e outros) aos servidores de jogo que já podem u
 
 Na mesma tela você muda o que o agente pode fazer (quais servidores, quanto poder, quais grupos de ferramentas) ou
 desconecta o agente quando quiser. As instruções de cada programa estão em [clients.md](clients.md) (em inglês).
+
+## Imagens
+
+As telas aparecem no idioma do painel; estas estão em inglês.
+
+<p>
+  <img src="../marketing/readme/connect.png" alt="Conectar o agente" width="49%">
+  <img src="../marketing/readme/permissions.png" alt="O que o agente pode fazer" width="49%">
+</p>
+<p>
+  <img src="../marketing/readme/consent.png" alt="Tela de autorizar no navegador" width="38%">
+  <img src="../marketing/readme/agents-activity.png" alt="Agentes conectados e ações recentes" width="60%">
+</p>
+
+![Ferramentas disponíveis](../marketing/readme/tools.png)
+
+<p>
+  <img src="../marketing/readme/admin.png" alt="Admin: visão geral e configurações gerais" width="55%">
+  <img src="../marketing/readme/admin-limits.png" alt="Admin: segurança e limites" width="43%">
+</p>
 
 ## Recursos
 

@@ -1,5 +1,7 @@
 # EmpirePanel MCP
 
+![EmpirePanel MCP — your game servers, run by your AI assistant, with your permissions](marketing/readme/social-preview.png)
+
 A [Pterodactyl 2.0](https://pterodactyl.io) panel extension that turns your panel into a remote
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server. Panel users connect an AI agent (Claude Code,
 Claude Desktop, Cursor, VS Code, Codex and others) to the game servers they already have access to. Sign-in is done in
@@ -18,6 +20,31 @@ the browser (OAuth), and every user decides what their agent may do. Administrat
 
 You can change what the agent may do (which servers, how much power, which tool groups) or disconnect it at any time
 on the same screen. Per-client instructions are in [docs/clients.md](docs/clients.md).
+
+## Screenshots
+
+**Account → AI Agent:** connect in one paste, then decide what the agent may touch.
+
+<p>
+  <img src="marketing/readme/connect.png" alt="Connect your agent: copy prompt and per-app commands" width="49%">
+  <img src="marketing/readme/permissions.png" alt="What the agent can do: allowed servers, level and tool groups" width="49%">
+</p>
+
+**Approve in your browser** and see every tool, agent and action:
+
+<p>
+  <img src="marketing/readme/consent.png" alt="Consent screen shown in the browser" width="38%">
+  <img src="marketing/readme/agents-activity.png" alt="Connected agents and recent agent actions" width="60%">
+</p>
+
+![Available tools, grouped and explained](marketing/readme/tools.png)
+
+**Admin → MCP:** usage overview, who can use it, tool groups, limits and safety.
+
+<p>
+  <img src="marketing/readme/admin.png" alt="Admin overview and general settings" width="55%">
+  <img src="marketing/readme/admin-limits.png" alt="Admin security and limits" width="43%">
+</p>
 
 ## Features
 
