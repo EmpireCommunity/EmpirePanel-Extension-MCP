@@ -15,6 +15,7 @@ class RemoveSubuser extends UserTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $uuid = $this->vUuid($ctx, $args['subuser'] ?? null, 'subuser');
         $ctx->api->delete($this->sv($ctx) . '/users/' . rawurlencode($uuid));
 

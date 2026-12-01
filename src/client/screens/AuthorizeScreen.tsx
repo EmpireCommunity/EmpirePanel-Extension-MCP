@@ -82,6 +82,11 @@ export default function AuthorizeScreen({ data }: ScreenComponentProps) {
                                     {t(`authorize.kind_${request.data.redirect_kind}`)}
                                 </span>
                             </div>
+                            {request.data.redirect_kind === 'web' && (
+                                <Alert type={'warning'}>
+                                    {t('authorize.web_warning', { host: request.data.redirect_host })}
+                                </Alert>
+                            )}
                             <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('authorize.name_warning')}</p>
                             <Alert type={'warning'}>{t('authorize.only_if')}</Alert>
                             {request.data.reconnect && (

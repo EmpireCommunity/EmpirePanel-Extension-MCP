@@ -216,7 +216,7 @@ function put(string $uri, array $data): array
 
 actAs($admin);
 $r = call('GET', '/api/admin/extensions/empire-mcp/config');
-check('admin GET /config shape', $r['status'] === 200 && count($r['json']['settings'] ?? []) === 20 && ($r['json']['groups'] ?? null) === EmpireMcp\Support\Settings::GROUPS && ($r['json']['levels'] ?? null) === ['read', 'standard', 'full'] && ($r['json']['access_modes'] ?? null) === ['all', 'listed', 'admins'] && is_array($r['json']['settings']['enabled_groups'] ?? null), [$r['status'], array_keys($r['json']['settings'] ?? [])]);
+check('admin GET /config shape', $r['status'] === 200 && count($r['json']['settings'] ?? []) === 22 && in_array('admin', $r['json']['groups'] ?? [], true) && ($r['json']['settings']['allow_admin_tools'] ?? null) === false && ($r['json']['settings']['notify_on_connect'] ?? null) === true && ($r['json']['groups'] ?? null) === EmpireMcp\Support\Settings::GROUPS && ($r['json']['levels'] ?? null) === ['read', 'standard', 'full'] && ($r['json']['access_modes'] ?? null) === ['all', 'listed', 'admins'] && is_array($r['json']['settings']['enabled_groups'] ?? null), [$r['status'], array_keys($r['json']['settings'] ?? [])]);
 $r = put('/api/admin/extensions/empire-mcp/config', ['enabled_groups' => ['servers', 'files'], 'access_mode' => 'listed', 'allowed_users' => 'boot-user']);
 check('admin PUT /config accepts a list of groups', $r['status'] === 200 && ($r['json']['settings']['enabled_groups'] ?? null) === ['servers', 'files'] && $r['json']['settings']['access_mode'] === 'listed', [$r['status'], $r['raw']]);
 $r = put('/api/admin/extensions/empire-mcp/config', ['enabled_groups' => 'servers,power']);
@@ -248,6 +248,44 @@ put('/api/admin/extensions/empire-mcp/config', ['access_mode' => 'admins']);
 actAs($plain);
 $r = call('GET', '/api/client/extensions/empire-mcp/state');
 check('client GET /state: non-admin in admins mode -> allowed=false with a (pt_BR) reason', $r['status'] === 200 && $r['json']['allowed'] === false && is_string($r['json']['reason'] ?? null) && $r['json']['reason'] !== '', [$r['status'], $r['raw']]);
+
+// ---- wave 2 core: is_root_admin, tools, admin group, 2FA, activity tag --------------------------
+actAs($admin);
+put('/api/admin/extensions/empire-mcp/config', ['access_mode' => 'all', 'allow_admin_tools' => true, 'notify_on_connect' => false]);
+$r = call('GET', '/api/admin/extensions/empire-mcp/config');
+check('admin /config returns and accepts allow_admin_tools and notify_on_connect', ($r['json']['settings']['allow_admin_tools'] ?? null) === true && ($r['json']['settings']['notify_on_connect'] ?? null) === false, $r['raw']);
+$rootOnly = array_values(array_filter(array_keys(array_filter($app->make(EmpireMcp\Mcp\ToolRegistry::class)->all(), static fn ($t): bool => $t->rootOnly()))));
+actAs($plain);
+$r = put('/api/client/extensions/empire-mcp/prefs', ['groups' => ['servers', 'admin']]);
+check('non-root PUT /prefs strips the admin group', $r['status'] === 200 && ! in_array('admin', $r['json']['prefs']['groups'] ?? [], true) && in_array('servers', $r['json']['prefs']['groups'] ?? [], true), [$r['status'], $r['raw']]);
+$r = call('GET', '/api/client/extensions/empire-mcp/state');
+check('state: is_root_admin false, tools array without root-only tools', ($r['json']['is_root_admin'] ?? null) === false && is_array($r['json']['tools'] ?? null) && array_filter($r['json']['tools'], static fn ($t): bool => $t['root_only']) === [], [$r['status'], $r['raw']]);
+check('state: tools carry name, group, level, mutates, root_only, description', $r['json']['tools'] !== [] && array_keys($r['json']['tools'][0]) === ['name', 'group', 'level', 'mutates', 'root_only', 'description'], $r['json']['tools'][0] ?? null);
+actAs($admin);
+$r = put('/api/client/extensions/empire-mcp/prefs', ['level' => 'full', 'groups' => EmpireMcp\Support\Settings::GROUPS]);
+check('root admin PUT /prefs keeps the admin group', in_array('admin', $r['json']['prefs']['groups'] ?? [], true) && in_array('admin', $r['json']['effective']['groups'] ?? [], true), [$r['status'], $r['raw']]);
+$r = call('GET', '/api/client/extensions/empire-mcp/state');
+$listedRoot = array_values(array_filter($r['json']['tools'] ?? [], static fn ($t): bool => $t['root_only']));
+check('state: root admin with allow_admin_tools sees every root-only tool', ($r['json']['is_root_admin'] ?? null) === true && count($listedRoot) === count($rootOnly), [count($listedRoot), count($rootOnly)]);
+config(['pterodactyl.auth.2fa_required' => 2]);
+// (The panel's own middleware already blocks its API for such users, so the policy is checked directly.)
+$denial = (new EmpireMcp\Support\Policy($plain, $app->make(EmpireMcp\Support\Settings::class), 'pt_BR'))->adminDenial();
+check('2FA required and missing: MCP access refused with a localized reason', is_string($denial) && str_contains($denial, 'duas etapas'), $denial);
+config(['pterodactyl.auth.2fa_required' => 0]);
+actAs($admin);
+put('/api/admin/extensions/empire-mcp/config', ['access_mode' => 'admins', 'allow_admin_tools' => false, 'notify_on_connect' => true]);
+// The provider registered the activity-tag listener: a tagged loopback request marks the entries it creates.
+config(['app.key' => 'base64:dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC0xMjM=']);
+$tagReq = Request::create('/api/client/servers/x/power', 'POST');
+$tagReq->headers->set('Authorization', 'Bearer ptlc_BOOTKEY');
+foreach (EmpireMcp\Support\ActivityTag::headers('ptlc_BOOTKEY', 3) as $h => $v) {
+    $tagReq->headers->set($h, $v);
+}
+$app->instance('request', $tagReq);
+$log = new Pterodactyl\Models\ActivityLog;
+$log->properties = collect(['a' => 1]);
+Pterodactyl\Models\ActivityLog::getEventDispatcher()->dispatch('eloquent.creating: '.Pterodactyl\Models\ActivityLog::class, [$log]);
+check('the provider tags activity entries of a signed MCP request with via: mcp', $log->properties->all() === ['a' => 1, 'via' => 'mcp'], $log->properties->all());
 
 // The registered admin settings are reachable through the panel's registry (defaults).
 $settings = $app->make(EmpireMcp\Support\Settings::class);

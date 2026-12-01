@@ -97,6 +97,9 @@ final class TokenService
             }
 
             DB::table(self::TABLE)->where('id', $row->id)->update(['revoked_at' => now()]);
+            // The access token(s) issued before this refresh stop working as soon as their replacement exists.
+            // (Behaviour from pandadevv/panel-mcp OAuthService::refresh(), MIT.)
+            DB::table(self::TABLE)->where('connection_id', $connection->id)->where('type', 'access')->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
             return ['connection' => (int) $connection->id];
         });

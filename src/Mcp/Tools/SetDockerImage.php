@@ -15,6 +15,7 @@ class SetDockerImage extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $img = trim($this->vText($ctx, $args['image'] ?? '', 255, 'image'));
         if (! preg_match('/^[a-z0-9.\-_\/:@]+$/i', $img)) {
             throw $this->fail($ctx, 'image');

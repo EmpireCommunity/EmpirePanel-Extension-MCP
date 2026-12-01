@@ -27,7 +27,28 @@ final class ToolContext
         public readonly ?string $server,
         public readonly array $limits,
         public readonly User $user,
+        private readonly ?PanelClient $applicationApi = null,
     ) {}
+
+    /** @var array{suspended: bool, status: ?string, is_node_under_maintenance: bool, is_transferring: bool}|null */
+    private ?array $serverState = null;
+
+    // ---------------------------------------------------------------- Application API (root-only tools)
+
+    /**
+     * A PanelClient for the Application API (`/api/application/`), using the same user key: the panel accepts a root
+     * administrator's Client key there. Same path guards as `$api`.
+     *
+     * @throws ToolException for anyone who is not a root administrator
+     */
+    public function application(): PanelClient
+    {
+        if (! $this->user->root_admin) {
+            throw $this->error('errors.admin.root_only');
+        }
+
+        return $this->applicationApi ?? $this->api->asApplication();
+    }
 
     // ---------------------------------------------------------------- translation and errors
 
@@ -55,6 +76,55 @@ final class ToolContext
     public function serverPath(string $suffix = ''): string
     {
         return 'servers/'.rawurlencode($this->requireServer()).($suffix === '' ? '' : '/'.ltrim($suffix, '/'));
+    }
+
+    /**
+     * The state of the current server (`GET servers/{id}`, fetched once per tool call): `suspended`, `status`
+     * (`installing`, `install_failed`, `reinstall_failed`, `restoring_backup`, `suspended`, or null when fine),
+     * `is_node_under_maintenance` and `is_transferring`.
+     *
+     * @return array{suspended: bool, status: ?string, is_node_under_maintenance: bool, is_transferring: bool}
+     */
+    public function serverState(): array
+    {
+        if ($this->serverState !== null) {
+            return $this->serverState;
+        }
+
+        $response = $this->api->get($this->serverPath());
+        $attributes = is_array($response) ? ($response['attributes'] ?? $response) : [];
+        $status = is_string($attributes['status'] ?? null) && $attributes['status'] !== '' ? $attributes['status'] : null;
+
+        return $this->serverState = [
+            'suspended' => ($attributes['is_suspended'] ?? false) === true || $status === 'suspended',
+            'status' => $status,
+            'is_node_under_maintenance' => ($attributes['is_node_under_maintenance'] ?? false) === true,
+            'is_transferring' => ($attributes['is_transferring'] ?? false) === true,
+        ];
+    }
+
+    /**
+     * Refuse to change a server that is suspended, installing (or its install failed), reinstall-failed, restoring a
+     * backup, being transferred or on a node under maintenance. Mutating tools call this first.
+     *
+     * @throws ToolException with a localized message
+     */
+    public function ensureServerReady(): void
+    {
+        $state = $this->serverState();
+
+        if ($state['suspended']) {
+            throw $this->error('errors.server_state.suspended');
+        }
+        if (in_array($state['status'], ['installing', 'install_failed', 'reinstall_failed', 'restoring_backup'], true)) {
+            throw $this->error('errors.server_state.'.$state['status']);
+        }
+        if ($state['is_transferring']) {
+            throw $this->error('errors.server_state.transferring');
+        }
+        if ($state['is_node_under_maintenance']) {
+            throw $this->error('errors.server_state.node_maintenance');
+        }
     }
 
     /** URL-encode one path segment. */

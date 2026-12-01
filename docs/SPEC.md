@@ -85,8 +85,10 @@ orchestrator commits.
 | `internal_api_url` | string | `""` | Base URL for loopback Client API calls. Empty = `APP_URL`. E.g. `http://127.0.0.1`. |
 | `internal_api_host` | string | `""` | Host header for loopback calls when `internal_api_url` is an IP. Empty = host of `APP_URL`. |
 | `audit_retention_days` | int | `180` | MCP audit rows older than this are pruned. |
+| `allow_admin_tools` | bool | `false` | Lets **root administrators** (and only them) use the 12 `admin` tools (§6.2). Off = those tools are hidden from `tools/list` and refused on `tools/call` for everybody. |
+| `notify_on_connect` | bool | `true` | E-mail the user when a **new** agent connects (not on a reconnect), through the panel's own mail system. Skipped silently when mail is not configured; a mail failure never breaks the token exchange. |
 
-None are `frontend()` except `enabled` and `server_name` (needed by the UI). Admin screen reads/writes them through
+That makes **22 settings**. None are `frontend()` except `enabled` and `server_name` (needed by the UI). Admin screen reads/writes them through
 `GET/PUT /api/admin/extensions/empire-mcp/config` (never `/settings`, it is reserved); see §5.4 for the shape.
 
 ### 4.2 Per-user preferences — `settings()->forUser($user)` key `prefs` (core)
@@ -94,7 +96,9 @@ None are `frontend()` except `enabled` and `server_name` (needed by the UI). Adm
 ```json
 { "enabled": true, "all_servers": true, "servers": ["1a2b3c4d"], "level": "standard", "groups": ["servers","power", "..."] }
 ```
-Defaults: enabled true, all_servers true, servers [], level `standard`, groups = all admin-enabled groups.
+Defaults: enabled true, all_servers true, servers [], level `standard`, groups = all admin-enabled groups **except `admin`**
+(the `admin` group is opt-in per user, only a root administrator can switch it on, and `PUT /prefs` silently drops it for
+anyone else; it is effective only while the admin setting `allow_admin_tools` is on).
 `all_servers: true` means every current **and future** server; `servers` is used only when `all_servers` is false.
 Effective level = min(user level, admin `max_level`); effective groups = user groups ∩ admin `enabled_groups`.
 Stored under the user scope of the panel's extension settings; `PUT /prefs` merges a partial change into the stored value.
@@ -117,7 +121,9 @@ Auth: `Authorization: Bearer <token>` (`EmpireMcp\Mcp\Authenticator::authenticat
 only SHA-256 hashes are stored) via `EmpireMcp\OAuth\TokenResolver::resolve(string $bearer): ?ResolvedAccess` (static);
 (2) if `accept_api_keys` and the bearer matches `ptlc_[A-Za-z0-9]{20,64}`, use it directly as the Client API key and resolve
 the user with `GET /api/client/account` (result cached 60 s per key).
-Then policy checks (§6.4). Origin header, if present and not same-origin with APP_URL, → 403 (DNS-rebinding guard).
+Then policy checks (§6.4), which include the panel's own **two-factor requirement**: when `pterodactyl.auth.2fa_required`
+applies to the user's role and the user has no 2FA, `/mcp` answers 403 and OAuth grants/refreshes are refused with a localized
+reason (`Policy::twoFactorMissing()`, same rule as the panel's `RequireTwoFactorAuthentication`). Origin header, if present and not same-origin with APP_URL, → 403 (DNS-rebinding guard).
 
 `ResolvedAccess` (oauth defines in `src/OAuth/ResolvedAccess.php`, readonly): `int $userId`, `string $apiKey`
 (plaintext `ptlc_` used for loopback), `?int $connectionId`, `string $clientName`. `Authenticator` turns either path into an
@@ -136,10 +142,14 @@ Issuer = resource = `{APP_URL}/mcp`.
 | POST | `/mcp/oauth/token` | `authorization_code` (PKCE verify, single use, 60 s) and `refresh_token` (rotating; reuse of a rotated refresh token revokes the whole connection, except within a 10 s grace window that treats a retry as harmless). Returns `access_token`, `token_type: "Bearer"`, `expires_in`, `refresh_token`, `scope`. |
 | POST | `/mcp/oauth/revoke` | RFC 7009. |
 
-Proxy note for docs: strict clients look for `/.well-known/oauth-authorization-server/mcp` and
-`/.well-known/oauth-protected-resource/mcp` at the site root (and some, `/.well-known/openid-configuration/mcp`), which
-extensions cannot claim; `docs/reverse-proxy.md` gives nginx/Traefik/Caddy/Apache snippets rewriting these (with or without
-the `/mcp` suffix) to `/mcp/.well-known/...`. The extension itself only registers the paths under `/mcp`.
+**Discovery at the site root is served by the extension itself.** Strict clients look for
+`/.well-known/oauth-protected-resource[/mcp]`, `/.well-known/oauth-authorization-server[/mcp]` and
+`/.well-known/openid-configuration/mcp` at the site root. A manifest cannot claim `/.well-known` (a route prefix must start
+with a letter), so `EmpireMcpProvider::boot()` adds these five as plain `Route::match(['GET','OPTIONS'], …)` routes (CORS
+middleware, `throttle:120,1`, no session, no CSRF). The panel's SPA catch-all is a fallback route, so they win; they survive
+`php artisan route:cache`; `tests/OAuth/discovery.php` proves both on beta.4. The `/mcp/.well-known/...` copies above stay
+valid. **The reverse-proxy rewrite is therefore optional**: `docs/reverse-proxy.md` keeps nginx/Traefik/Caddy/Apache snippets
+only as a fallback for setups where a web server answers `/.well-known/` itself (for example from a static directory).
 
 **What was built, where it differs from the first plan**
 - Discovery, `register`, `token` and `revoke` run through `src/Http/Middleware/OAuthCors.php` (`Access-Control-Allow-Origin: *`,
@@ -153,6 +163,13 @@ the `/mcp` suffix) to `/mcp/.well-known/...`. The extension itself only register
   creates (or reuses, per user and client) the connection and its Client API key (memo `MCP — {client_name}`). The panel allows
   at most **25 account API keys per user**; the consent screen reports `can_approve: false` with a reason when that or
   `max_connections_per_user` would be exceeded.
+- **Hardening added in wave 2.** Every authorization response, errors included, carries `iss` (RFC 9207) and the metadata says
+  `authorization_response_iss_parameter_supported: true`; the protected-resource document adds `resource_name`. `resource`
+  (RFC 8707) is strict: one value equal to the issuer, or none; an array or foreign value is `invalid_target`. Redirect URIs
+  may not contain a backslash and an https host must be plain ASCII (punycode). `client_name` is limited to
+  `[\p{L}\p{N} ._()\-]`. Clients that were registered but never used are purged after **2 days** (used ones after 30). A
+  refresh rotation revokes the access tokens issued before it. A first connection of an agent (not a reconnect) e-mails the
+  user when `notify_on_connect` is on (queued `AgentConnected` notification: app name and a link to the account screen, no tokens).
 - Approve/deny need a browser **session** (a `TransientToken`); a Client API key gets 403 — an agent can never grant itself access.
 
 ### 5.3 Client API (session or key) — `routes/client.php` → `/api/client/extensions/empire-mcp/...`
@@ -160,7 +177,7 @@ Errors use the panel's format (`{"errors":[{"code","status","detail"}]}`; valida
 
 | Method | Path | Owner | Response |
 |---|---|---|---|
-| GET | `/state` | core | `{ allowed, reason (string\|null), admin: {max_level, enabled_groups[], server_name, accept_api_keys}, prefs, effective: {level, groups[]}, servers: [{identifier, name, owner}], mcp_url, prompt }`. `prompt` is localized; `reason` is set when `allowed` is false (admin switch or access mode — not the user's own switch). |
+| GET | `/state` | core | `{ allowed, reason (string\|null), is_root_admin, admin: {max_level, enabled_groups[], server_name, accept_api_keys, allow_admin_tools}, prefs, effective: {level, groups[]}, servers: [{identifier, name, owner}], mcp_url, prompt, tools: [{name, group, level, mutates, root_only, description}] }`. `prompt` and tool `description`s are localized; `reason` is set when `allowed` is false (admin switch, access mode or missing 2FA — not the user's own switch). `tools` is exactly what `tools/list` would return for this user now (admin and user policy applied: groups, level, root-only), in registry order. `admin.allow_admin_tools` is true only for a root administrator while the admin setting is on; the `admin` group appears in `admin.enabled_groups`, `prefs.groups` and `effective.groups` only for root administrators (and in `effective` only while the setting is on). |
 | PUT | `/prefs` | core | Accepts a **partial** change (`enabled`, `all_servers`, `servers[]` of 8-hex identifiers the user can access, `level`, `groups[]`); returns `{ prefs, effective }`. |
 | GET | `/audit` | core | `{ data: [{id, tool, server, success, error, created_at}] }` — latest 50 actions of the user. |
 | GET | `/connections` | oauth | Bare array `[{id, client_name, created_at, last_used_at, last_ip}]` (ISO 8601 times). |
@@ -176,7 +193,7 @@ prominently, says the name is unverified, disables Approve when `can_approve` is
 ### 5.4 Admin API — `routes/admin.php` → `/api/admin/extensions/empire-mcp/...` (root administrators)
 | Method | Path | Owner | Response |
 |---|---|---|---|
-| GET/PUT | `/config` | core | `{ settings: {…the 20 keys of §4.1}, groups[], levels[], access_modes[] }`. PUT takes the settings flat or wrapped in `settings`, partial, validated (422 on errors, including unknown groups). |
+| GET/PUT | `/config` | core | `{ settings: {…the 22 keys of §4.1}, groups[], levels[], access_modes[] }`. PUT takes the settings flat or wrapped in `settings`, partial, validated (422 on errors, including unknown groups). |
 | GET | `/overview` | core | `{ days: 30, totals: {calls, errors, active_users}, per_day: [{date, total, errors}], per_tool: [{tool, total, errors}], per_user: [{user_id, username, total, last_used_at}] }` |
 | GET | `/connections?user=&page=&per_page=` | oauth | `{ data: [{id, user: {id, username, email}, client_name, created_at, last_used_at, last_ip}], meta: {page, per_page, total, last_page} }`; `user` filters by id, username or e-mail (substring). |
 | DELETE | `/connections/{id}` | oauth | 204. |
@@ -192,17 +209,27 @@ abstract class Tool {
     abstract public function level(): string;         // 'read' | 'standard' | 'full'
     public function usesServer(): bool { return true; } // adds required "server" (8-char identifier) param
     public function mutates(): bool { return false; }   // adds required "confirm" boolean param; destructiveHint
+    public function rootOnly(): bool { return false; }  // true = hidden and refused unless root admin AND allow_admin_tools
+    public function langKey(): string { return 'tools.'.$this->name(); } // lang group/prefix of this tool's texts
     abstract public function properties(): array;     // JSON-schema properties WITHOUT server/confirm; descriptions via trans
     public function required(): array { return []; }
     abstract public function handle(array $args, ToolContext $ctx): string; // returns text for the agent
 }
 ```
-Descriptions: `trans('ext-empire-mcp::tools.<name>.description')`, param descriptions
-`tools.<name>.params.<param>`, confirmation summary `tools.<name>.confirm` (with `:placeholders`). Tool output strings
-also go through `tools.*`/`errors.*`.
+Descriptions: `trans('ext-empire-mcp::<langKey>.description')`, param descriptions `<langKey>.params.<param>`,
+confirmation summary `<langKey>.confirm` (with `:placeholders`). For user tools `langKey()` is `tools.<name>` (file
+`resources/lang/*/tools.php`); the admin tools override it to `tools_admin.<name>` (file `tools_admin.php`). Tool output
+strings also go through `<langKey>.out.*` / `errors.*`. Tools live in `src/Mcp/Tools/` (helpers in `Tools/Lib/`: `Pattern`,
+`TextView`, `TextEdits`, `ConsoleDiff`, `ConsoleWatch`, `Poll`, `ArchiveReader`, `ModMetadata`, `JavaClassSummary`).
 
 `EmpireMcp\Mcp\ToolContext` (core, `final`): constructor `(PanelClient $api, Policy $policy, string $locale, ?string $server,
-array $limits, User $user)`, all public readonly. `$api` is bound to the user's key; `$server` is the validated 8-character
+array $limits, User $user, ?PanelClient $applicationApi = null)`, all public readonly except the last. Wave-2 additions:
+`application(): PanelClient` (same user key against `/api/application/`, which accepts a root administrator's Client key;
+throws a localized `ToolException` for anyone else; same path guards), `serverState(): array{suspended, status,
+is_node_under_maintenance, is_transferring}` (from `GET servers/{id}`, once per call) and `ensureServerReady(): void`, which
+throws a localized `ToolException` when the server is suspended, installing, install/reinstall failed, restoring a backup,
+transferring or on a node under maintenance. Every mutating tool calls it first, **except `reinstall_server`** (it is the
+way out of `install_failed`). `$api` is bound to the user's key; `$server` is the validated 8-character
 identifier, already checked against the allow-list (null for tools without a server); `$limits` = `read_bytes`, `write_bytes`,
 `download_domains` (list, empty = `pull_url` disabled), `sftp_host`, `database_host_note`. Helpers (rules ported from the stdio
 MCP): `t(key, replace)` and `error(key, replace): ToolException` (translated, namespace-relative keys such as
@@ -213,28 +240,100 @@ localized hint table of the stdio MCP (`errors.http.<status>`).
 
 `PanelClient` (core): `get/post/put/delete(string $path, array $query = [], $json = null, ?string $rawBody = null)`
 against `{internal_api_url}/api/client/{path}` with `Authorization: Bearer <ptlc>`, `Accept:
-application/vnd.pterodactyl.v1+json`, 30 s timeout, no redirects, refuses any path leaving `/api/client/`.
+application/vnd.pterodactyl.v1+json`, 30 s timeout, no redirects, refuses any path leaving `/api/client/`. It also has `patch()`,
+`asApplication()` (a copy bound to `/api/application/`, same key, host, locale, same path guards) and sends the signed activity-tag
+headers (§6.7) on every request.
 
 Console logs: `read_console` calls the panel's own Client API `GET servers/{id}/logs?lines=N` (it enforces
 `websocket.connect`; Wings returns at most 100 lines, so N is clamped to 1–100, default 100; no WebSocket is used) and returns the lines ANSI-stripped and
 wrapped in `untrusted()`.
 
-### 6.2 Groups and tools (52; port 1:1 from the stdio MCP, renamed)
+### 6.2 Groups and tools (57 user tools + 12 admin tools)
 
-| Group | Tools (level) |
-|---|---|
-| `servers` | list_servers (read, no server), server_details (read), server_status (read), server_activity (read), rename_server (standard, mutates) |
-| `power` | power (standard, mutates; `action` start/stop/restart/kill — `kill` requires level full) |
-| `console` | send_command (standard, mutates), read_console (read) |
-| `startup` | list_startup (read), set_startup_variable (standard, mutates), set_docker_image (standard, mutates) |
-| `files` | list_files, read_file (read); write_file, create_folder, move, copy_file, compress, decompress, chmod (standard; mutating ones mutate); delete_files (full, mutates); file_download_link (read) |
-| `mods` | pull_url (standard, mutates) |
-| `backups` | list_backups (read), create_backup (standard), backup_download_link (read), lock_backup (standard, mutates), restore_backup (full, mutates), delete_backup (full, mutates) |
-| `databases` | list_databases (read; `show_password` needs standard), create_database (standard, mutates), rotate_database_password (standard, mutates), delete_database (full, mutates) |
-| `schedules` | list_schedules (read), create_schedule, update_schedule, run_schedule, create_task, update_task (standard, mutate), delete_schedule, delete_task (full, mutate) |
-| `network` | list_allocations (read), add_allocation (standard, mutates), set_allocation_note (standard), set_primary_allocation (standard, mutates), remove_allocation (full, mutates) |
-| `users` | list_permissions (read, no server), list_subusers (read), create_subuser, update_subuser (standard, mutate), remove_subuser (full, mutates) |
-| `reinstall` | reinstall_server (full, mutates) |
+The registry is the source of truth (`GET /state` `tools` lists what a user can see); this table is generated from it.
+"Mutates" means the tool needs `confirm: true`; the additive tools (`compress`, `copy_file`, `create_folder`,
+`create_backup`, `set_allocation_note`, `upload_file_url`) do not. `list_servers` and `list_permissions` take no `server`. Group
+`admin` (12 tools, level `full`, `rootOnly()`) is described below the table.
+
+| Group | Tool | Level | Mutates |
+|---|---|---|---|
+| `servers` | list_servers | read | no |
+| `servers` | rename_server | standard | yes |
+| `servers` | server_activity | read | no |
+| `servers` | server_details | read | no |
+| `servers` | server_status | read | no |
+| `power` | power | standard | yes |
+| `console` | read_console | read | no |
+| `console` | send_command | standard | yes |
+| `console` | wait_for_console | read | no |
+| `startup` | list_startup | read | no |
+| `startup` | set_docker_image | standard | yes |
+| `startup` | set_startup_variable | standard | yes |
+| `files` | chmod | standard | yes |
+| `files` | compress | standard | no |
+| `files` | copy_file | standard | no |
+| `files` | create_folder | standard | no |
+| `files` | decompress | standard | yes |
+| `files` | delete_files | full | yes |
+| `files` | edit_file | standard | yes |
+| `files` | file_download_link | read | no |
+| `files` | inspect_archive | read | no |
+| `files` | list_files | read | no |
+| `files` | move | standard | yes |
+| `files` | read_file | read | no |
+| `files` | search_files | read | no |
+| `files` | upload_file_url | standard | no |
+| `files` | write_file | standard | yes |
+| `mods` | pull_url | standard | yes |
+| `backups` | backup_download_link | read | no |
+| `backups` | create_backup | standard | no |
+| `backups` | delete_backup | full | yes |
+| `backups` | list_backups | read | no |
+| `backups` | lock_backup | standard | yes |
+| `backups` | restore_backup | full | yes |
+| `databases` | create_database | standard | yes |
+| `databases` | delete_database | full | yes |
+| `databases` | list_databases | read | no |
+| `databases` | rotate_database_password | standard | yes |
+| `schedules` | create_schedule | standard | yes |
+| `schedules` | create_task | standard | yes |
+| `schedules` | delete_schedule | full | yes |
+| `schedules` | delete_task | full | yes |
+| `schedules` | list_schedules | read | no |
+| `schedules` | run_schedule | standard | yes |
+| `schedules` | update_schedule | standard | yes |
+| `schedules` | update_task | standard | yes |
+| `network` | add_allocation | standard | yes |
+| `network` | list_allocations | read | no |
+| `network` | remove_allocation | full | yes |
+| `network` | set_allocation_note | standard | no |
+| `network` | set_primary_allocation | standard | yes |
+| `users` | create_subuser | standard | yes |
+| `users` | list_permissions | read | no |
+| `users` | list_subusers | read | no |
+| `users` | remove_subuser | full | yes |
+| `users` | update_subuser | standard | yes |
+| `reinstall` | reinstall_server | full | yes |
+| `admin` | admin_create_server | full | yes |
+| `admin` | admin_delete_server | full | yes |
+| `admin` | admin_list_all_servers | full | no |
+| `admin` | admin_list_eggs | full | no |
+| `admin` | admin_list_nodes | full | no |
+| `admin` | admin_list_users | full | no |
+| `admin` | admin_reinstall_server | full | yes |
+| `admin` | admin_server_info | full | no |
+| `admin` | admin_suspend_server | full | yes |
+| `admin` | admin_unsuspend_server | full | yes |
+| `admin` | admin_update_build | full | yes |
+| `admin` | admin_update_startup | full | yes |
+
+Notes on the wave-2 tools:
+- `read_file`: `offset`/`lines`/`tail`, `grep` (+ `ignore`, `context`), `.gz` files (decompression bounded to 8 MB), and a `sha256` header; `write_file` takes `expected_sha256` to refuse a stale overwrite; `edit_file` replaces exact text (up to 50 ordered edits, all or nothing) with the same check.
+- `read_console` filters lines (`grep`, `ignore`); `send_command` can wait for a console line (`wait_for` regex, `timeout_seconds`), `power` can wait for the state (`running`/`offline`) or a console line (`wait_for`, `timeout_seconds`); `wait_for_console` waits for a console line (`pattern`, `ignore`, `include_existing`). A user can run **one wait at a time** (cache lock).
+- `search_files`: bounded walk with `files/list` + `files/contents` (content or name, optional regex; limits on folders, files, bytes, depth, results and 40 s; symlinks and binary files skipped).
+- `inspect_archive`: `.jar`/`.zip`/`.mrpack`/`.litemod` on the server: entry list, mod/plugin descriptors with a summary (NeoForge, Forge, Fabric, Quilt, Bukkit/Paper, Bungee, Velocity, mcmod.info), one text entry, or a `.class` outline. Never extracts to disk; 16 MB cap (optional `limits.archive_bytes`); see §9 for the network exception.
+- `upload_file_url` returns the panel's signed Wings upload link (15 minutes) with ready-to-run `curl`/PowerShell commands so large files bypass the agent.
+- **Admin tools** (`group: admin`, `rootOnly()`, texts in `tools_admin.php`): `admin_list_nodes`, `admin_list_eggs`, `admin_list_users`, `admin_list_all_servers`, `admin_server_info` (read-only) and `admin_create_server`, `admin_update_build`, `admin_update_startup`, `admin_suspend_server`, `admin_unsuspend_server`, `admin_reinstall_server`, `admin_delete_server` (mutating; the delete needs the exact current `server_name`). They use the **Application API** with the root admin's own Client key (`ToolContext::application()`), never panel models, and never print node tokens or passwords. They are visible and callable only by a root administrator who switched on the `admin` group while the admin setting `allow_admin_tools` is on (default off); the per-user server allow-list does not apply to them.
 
 `server_details` shows SFTP as `sftp://{sftp_host or panel value}:{port}`, username `{username}.{identifier}`.
 `list_databases`/`create_database` append `database_host_note` when set. `pull_url` resolves redirects with HEAD
@@ -251,6 +350,11 @@ confirmation summary; tool errors → `isError: true`, never JSON-RPC errors; un
 Order: admin `enabled` → user allowed by `access_mode` (**root administrators always pass every mode**, `listed` included; only `enabled` can lock them out) → user prefs `enabled` →
 group enabled (admin ∩ user) → level ≤ effective level → server in allow-list (when `all_servers` false; for
 `list_servers`, filter the output) → rate limit (`RateLimiter`, key per user). Denials return localized reasons. The rule has one implementation, `Policy::adminDenial()`; the OAuth side (`OAuth\AccessGate::denial()`) delegates to it, so grants, refreshes and tool calls agree.
+`adminDenial()` also refuses when the panel requires 2FA for the user and they have none (`twoFactorMissing()`).
+**Root-only tools** (`Tool::rootOnly()`): `Policy::toolDenial()` refuses them unless the user is a root administrator **and** the admin
+setting `allow_admin_tools` is on (and the `admin` group is among the user's effective groups). `tools/list` (`definitionsFor`),
+`GET /state` (`visibleFor`) and `tools/call` all go through `toolDenial()`, so a hidden tool cannot be called by name;
+`ToolContext::application()` checks `root_admin` again as a second lock.
 
 ### 6.5 Audit (core)
 Table `ext_empire_mcp_audit`: id, user_id (FK cascade), connection_id nullable, tool, server (8 chars, nullable),
@@ -258,13 +362,20 @@ success bool, error (≤255, nullable), created_at. Write one row per `tools/cal
 `audit_retention_days` (1 % chance per write, or a scheduled command if the provider supports `registerSchedule`).
 Never store arguments or file contents.
 
+### 6.7 Activity tagging (core, `src/Support/ActivityTag.php`)
+Loopback requests carry `X-Empire-Mcp: 1`, `X-Empire-Mcp-Connection: <id or 0>` and `X-Empire-Mcp-Signature` (HMAC-SHA256 with the
+panel `APP_KEY` over the connection id and the SHA-256 of the bearer key). A listener on `ActivityLog::creating` adds the property
+`via: "mcp"` to entries created while serving a request whose signature verifies (`hash_equals`); without a valid signature nothing
+is added, so another client cannot make its actions look like MCP actions. No second log line is written: the panel's own activity
+log shows which actions an agent caused. (Idea adapted from izuna; see `THIRD_PARTY_NOTICES.md`.)
+
 ### 6.6 Locale
 User locale = the panel user's `language` attribute (from `GET /api/client/account`, cache 5 min per key) mapped to
 a lang directory (`pt_BR`, `en`, …); fallback `en`. Use `trans(..., [], $locale)`.
 
 ## 7. OAuth storage (oauth)
 - `ext_empire_mcp_clients`: id (string, random 32), client_name, redirect_uris (json), created_at, last_used_at.
-  Prune unused clients after 30 days.
+  Prune clients that were never used after 2 days, and unused ones after 30 days.
 - `ext_empire_mcp_connections`: id, user_id (FK cascade), client_id, api_key_id (panel `api_keys.id`, FK cascade or
   nullable+check), api_key_secret (encrypted plaintext `ptlc_` token), created_at, last_used_at, last_ip, revoked_at.
   On approve: create a **panel Client API key** for the user (find the panel's own creation path, e.g. `HasAccessTokens`
@@ -305,12 +416,21 @@ a lang directory (`pt_BR`, `en`, …); fallback `en`. Use `trans(..., [], $local
 - Never expose secrets to frontend config. Never log tokens, keys or file contents.
 - Tool outputs that contain server data (files, logs, console, activity) are wrapped in `untrusted()`.
 - No network calls except the panel loopback, the daemon via the panel's own client, and `pull_url` HEAD checks.
+  **One exception (wave 2):** `inspect_archive` downloads the archive once from the signed Wings link the panel itself returns for that
+  file (`GET servers/{id}/files/download`). The link must be `http(s)`, without userinfo, with path `/download/file`; redirects are not
+  followed; connect timeout 5 s, total 90 s; the transfer is aborted past the archive cap (16 MB); the bytes stay in memory and are
+  never written to disk or executed. Nothing else is fetched from a URL the panel or a server supplied. `upload_file_url` only
+  returns the signed upload link to the user (shell-unsafe characters in the URL are refused), it never calls it.
+- Regular expressions written by the agent go through `Lib\Pattern` (length and control-character limits, safe delimiter, subjects cut to
+  8 KB, PCRE errors count as "no match"); archive reads are bounded (zip-bomb safe); paths are validated like every other path.
 - No new Composer or npm runtime dependencies without the orchestrator's approval.
 
 ## 10. Testing
 - PHP: lint and tests run inside the official panel image (`ghcr.io/pterodactyl/panel:v2.0.0-beta.4`, use `--entrypoint php`):
-  `php -l` on every file, `tests/smoke.php` (core), `tests/Tools/run.php` (tools), `tests/OAuth/oauth-flow.php` (OAuth),
-  `tests/lang.php` (translation parity and frontend keys), `tests/Integration/boot.php` (boots the panel, loads the extension
-  through the panel's own provider loader, checks routes and API shapes). See `docs/DEVELOPMENT.md`.
+  `php -l` on every file, `tests/smoke.php` (core; it includes `tests/smoke-wave2.php`), `tests/Tools/run.php` (user tools),
+  `tests/Tools/admin.php` (admin tools), `tests/OAuth/oauth-flow.php` (OAuth), `tests/OAuth/discovery.php` (root discovery routes,
+  with and without `route:cache`), `tests/lang.php` (translation parity and frontend keys), `tests/Integration/boot.php` (boots the
+  panel, loads the extension through the panel's own provider loader, checks routes and API shapes) and `scripts/upstream-classes.php`
+  (every `Pterodactyl\...` name the code uses still exists in a panel checkout). See `docs/DEVELOPMENT.md`.
 - Frontend: `npm run typecheck`, `npm test`, `npm run build` (Node ≥ 22.12).
 - Never test against a production panel without the maintainer's explicit approval.

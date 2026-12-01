@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace EmpireMcp\Mcp\Tools;
+
+use EmpireMcp\Mcp\ToolContext;
+
+/** Application API: POST servers/{id}/unsuspend. */
+class AdminUnsuspendServer extends AdminTool
+{
+    public function name(): string
+    {
+        return 'admin_unsuspend_server';
+    }
+
+    public function mutates(): bool
+    {
+        return true;
+    }
+
+    public function properties(): array
+    {
+        return ['server' => $this->pServer()];
+    }
+
+    public function required(): array
+    {
+        return ['server'];
+    }
+
+    public function handle(array $args, ToolContext $ctx): string
+    {
+        $s = $this->server($ctx, $args['server'] ?? null);
+        $status = (string) ($s['status'] ?? '');
+        $name = (string) ($s['name'] ?? '-');
+        if ($status !== 'suspended') {
+            return $this->out($ctx, 'already', ['name' => $name]);
+        }
+        $ctx->application()->post('servers/'.(int) $s['id'].'/unsuspend');
+
+        return $this->out($ctx, 'done', ['name' => $name, 'id' => $s['id']]);
+    }
+}

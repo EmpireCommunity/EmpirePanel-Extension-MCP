@@ -29,6 +29,25 @@ final class OAuthConfig
         return self::baseUrl().'/mcp';
     }
 
+    /**
+     * RFC 8707 `resource`: absent is fine; present it must be exactly one value naming this MCP endpoint
+     * (a trailing slash is tolerated). Repeated or non-string values are refused instead of ignored.
+     */
+    public static function resourceValid(mixed $resource): bool
+    {
+        if ($resource === null || $resource === '') {
+            return true;
+        }
+
+        return is_string($resource) && rtrim($resource, '/') === self::issuer();
+    }
+
+    /** Admin setting: e-mail the user when a new agent connects (default on). */
+    public static function notifyOnConnect(): bool
+    {
+        return (bool) self::setting('notify_on_connect', true);
+    }
+
     public static function enabled(): bool
     {
         return (bool) self::setting('enabled', true);

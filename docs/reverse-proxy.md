@@ -1,6 +1,12 @@
-# Reverse proxy setup
+# Reverse proxy setup (optional fallback)
 
-EmpirePanel MCP serves its OAuth discovery documents under `/mcp/.well-known/...`. Strict MCP clients (following RFC
+**You normally do not need anything on this page.** The extension registers the root-level discovery routes itself (plain
+routes added from its provider, ahead of the panel's SPA catch-all; tested on panel 2.0.0-beta.4 with live and cached routes).
+Run the check at the bottom first. Use the rewrites below only if a proxy or web server in front of the panel answers
+`/.well-known/` before the request reaches the panel (a static `.well-known` directory, a catch-all `location`, a CDN
+rule), which shows up as HTML or a 404 instead of JSON.
+
+EmpirePanel MCP serves its OAuth discovery documents both under `/mcp/.well-known/...` and at the site root. Strict MCP clients (following RFC
 9728 / RFC 8414 path rules for a server at `/mcp`) request them at the **site root** instead:
 
 | Client requests | Must be answered by |
@@ -11,11 +17,10 @@ EmpirePanel MCP serves its OAuth discovery documents under `/mcp/.well-known/...
 | *(optional, legacy)* `/.well-known/oauth-protected-resource` | `/mcp/.well-known/oauth-protected-resource` |
 | *(optional, legacy)* `/.well-known/oauth-authorization-server` | `/mcp/.well-known/oauth-authorization-server` |
 
-A panel extension cannot claim these root paths, and the panel's catch-all route answers them with the HTML app and
-HTTP 200, which confuses clients. So the proxy must **rewrite** them (an internal rewrite, not a redirect).
+The extension answers all five itself. If something in front of the panel answers them instead (or you prefer to keep them out of
+PHP), the proxy must **rewrite** them to the `/mcp/.well-known/...` documents (an internal rewrite, not a redirect).
 
-Clients that read the `resource_metadata` URL from the `WWW-Authenticate` header of the 401 response work without
-these rewrites. Several clients do not, so the rewrites are recommended. Replace `panel.example.com` with your host.
+Clients that read the `resource_metadata` URL from the `WWW-Authenticate` header of the 401 response never need the root paths. Replace `panel.example.com` with your host.
 
 ## nginx
 

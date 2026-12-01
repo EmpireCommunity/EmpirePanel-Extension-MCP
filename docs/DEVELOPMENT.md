@@ -54,7 +54,7 @@ All utility classes in the UI must use the Tailwind prefix `emcp` (for example `
 There is no local PHP. Lint and test with the panel image on a Docker host (every test is self-contained: in-memory sqlite, array cache, no network):
 
 ```sh
-tar --exclude=node_modules --exclude=.git -cf - src routes database resources | ssh <host> 'mkdir -p /var/tmp/x && tar -xf - -C /var/tmp/x'
+tar --exclude=node_modules --exclude=.git --exclude=build -cf - extension.json src routes database resources tests scripts dist | ssh <host> 'mkdir -p /var/tmp/x && tar -xf - -C /var/tmp/x'
 ssh <host> 'docker run --rm --network none --entrypoint sh -v /var/tmp/x:/ext:ro -w /ext ghcr.io/pterodactyl/panel:v2.0.0-beta.4 -c "find . -name \"*.php\" -print0 | xargs -0 -n1 php -l"'
 ```
 
@@ -63,9 +63,11 @@ entrypoint does not interfere, mount the repository at `/ext`, and the environme
 
 | Test | What it covers |
 |---|---|
-| `tests/smoke.php` | Core: settings, policy, JSON-RPC server, authenticator, audit, PanelClient |
-| `tests/Tools/run.php` | All 52 tools against a fake PanelClient |
-| `tests/OAuth/oauth-flow.php` | Discovery, registration, authorize/consent, tokens, refresh rotation, revocation, limits |
+| `tests/smoke.php` | Core: settings (22 keys), policy, JSON-RPC server, authenticator, audit, PanelClient. It includes `tests/smoke-wave2.php` (admin group and settings, `langKey`/`rootOnly`, root-only listing and calls, `/state` tools, activity-tag signature, 2FA, `ensureServerReady`); that file is not run on its own |
+| `tests/Tools/run.php` | The 57 user tools against a fake PanelClient (limits, bombs, paging, waits, archives, lang keys) |
+| `tests/Tools/admin.php` | The 12 admin tools against a fake Application API (root-only, exact-name delete, egg defaults, no secrets in output) |
+| `tests/OAuth/oauth-flow.php` | Discovery, registration, authorize/consent, tokens, refresh rotation, revocation, limits, `iss`, `resource`, e-mail notice |
+| `tests/OAuth/discovery.php` | The five root `/.well-known` routes on the real panel router, ahead of the SPA catch-all, with and without `route:cache` |
 | `tests/lang.php` | `en` and `pt_BR` have identical keys and placeholders in every group; every key the frontend uses exists |
 | `tests/Integration/boot.php` | Boots the real panel, loads the extension through the panel's own provider loader, checks that the routes exist, that `POST /mcp` without a bearer answers 401 with `WWW-Authenticate`, and the JSON shapes the frontend reads. Uses `dist/` when built, else a placeholder entry file |
 
@@ -73,7 +75,15 @@ entrypoint does not interfere, mount the repository at `/ext`, and the environme
 ssh <host> 'docker run --rm --network none --entrypoint php   -e CACHE_STORE=array -e CACHE_DRIVER=array -e SESSION_DRIVER=array -e QUEUE_CONNECTION=sync   -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory:   -v /var/tmp/x:/ext -w /ext ghcr.io/pterodactyl/panel:v2.0.0-beta.4 tests/smoke.php'   # or tests/Tools/run.php, ...
 ```
 
-CI runs the lint and all five tests on every pull request.
+CI runs the lint and all of these tests on every pull request. `scripts/upstream-classes.php <panel-checkout>` (also run weekly by `.github/workflows/upstream.yml`) checks that every `Pterodactyl\...` class the code names still exists in the panel; in the image the panel is at `/app`:
+
+```sh
+ssh <host> 'docker run --rm --network none --entrypoint php -v /var/tmp/x:/ext:ro -w /ext ghcr.io/pterodactyl/panel:v2.0.0-beta.4 scripts/upstream-classes.php /app'
+```
+
+Mount the whole repository (at least `extension.json`, `src`, `routes`, `database`, `resources`, `tests`, `scripts`): the version the extension reports comes from `extension.json`.
+
+> **Warning for agents and scripts on Windows:** bash heredocs and inline scripts can silently eat backslashes (PHP namespaces, regular expressions). Edit PHP and any file that contains backslashes with an editor tool or write the file whole, never with `sed`/heredoc one-liners, and re-run `php -l` afterwards.
 
 ## Package
 
@@ -117,5 +127,5 @@ source package directly.
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pull requests and pushes to `main`: typecheck, tests and build (with the panel
-checked out at `v2.0.0-beta.4` for the SDK) and, using the panel image, `php -l` on every PHP file plus the PHP tests above. Actions are pinned
-by full commit SHA.
+checked out at `v2.0.0-beta.4` for the SDK at `.panel` inside the workspace) and, using the panel image, `php -l` on every PHP file plus the PHP tests above. Actions are pinned
+by full commit SHA. `.github/workflows/upstream.yml` runs the upstream class check on a schedule.

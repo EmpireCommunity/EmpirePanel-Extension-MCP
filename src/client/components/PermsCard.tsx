@@ -25,7 +25,11 @@ export default function PermsCard({ state }: { state: McpState }) {
     useEffect(() => setDraft(state.prefs), [state.prefs]);
 
     const dirty = useMemo(() => !samePrefs(draft, state.prefs), [draft, state.prefs]);
-    const availableGroups = GROUPS.filter((g) => state.admin.enabled_groups.includes(g));
+    const showAdmin =
+        state.is_root_admin ?? (draft.groups.includes('admin') || (state.tools ?? []).some((tool) => tool.root_only));
+    const availableGroups = GROUPS.filter(
+        (g) => state.admin.enabled_groups.includes(g) && (g !== 'admin' || showAdmin)
+    );
     const maxRank = levelRank(state.admin.max_level);
 
     const save = useMutation({
@@ -99,6 +103,7 @@ export default function PermsCard({ state }: { state: McpState }) {
                                 checked={draft.groups.includes(group)}
                                 onChange={(on) => toggleGroup(group, on)}
                                 label={t(`groups.${group}`)}
+                                description={group === 'admin' ? t('groups_hint.admin') : undefined}
                             />
                         ))}
                     </div>

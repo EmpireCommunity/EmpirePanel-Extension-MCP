@@ -43,6 +43,15 @@ final class Pruner
         // No table aliases in a DELETE (MariaDB/MySQL grammar differences).
         $clients = ClientRepository::TABLE;
         $connections = ConnectionManager::TABLE;
+        // Registration is open, so a client nobody ever sent through authorize (last_used_at is set there) and
+        // that has no connection goes after 2 days. (Rule from pandadevv/panel-mcp, MIT.)
+        DB::table($clients)
+            ->whereNull("{$clients}.last_used_at")
+            ->where("{$clients}.created_at", '<', $now->copy()->subDays(2))
+            ->whereNotExists(function ($query) use ($clients, $connections): void {
+                $query->selectRaw('1')->from($connections)->whereColumn("{$connections}.client_id", "{$clients}.id");
+            })
+            ->delete();
         DB::table($clients)
             ->whereRaw("COALESCE({$clients}.last_used_at, {$clients}.created_at) < ?", [$now->copy()->subDays(30)])
             ->whereNotExists(function ($query) use ($clients, $connections): void {

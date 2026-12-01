@@ -5,6 +5,7 @@ namespace EmpireMcp\Mcp\Tools;
 use EmpireMcp\Mcp\Tool;
 use EmpireMcp\Mcp\ToolContext;
 use EmpireMcp\Mcp\ToolException;
+use EmpireMcp\Mcp\Tools\Lib\LibException;
 
 /**
  * Shared helpers for every tool: translation, JSON-schema property builders,
@@ -18,6 +19,12 @@ abstract class BaseTool extends Tool
 {
     // ---------- translation ----------
 
+    /** Language-file prefix of this tool's texts (description, params.*, confirm, out.*). */
+    public function langKey(): string
+    {
+        return 'tools.' . $this->name();
+    }
+
     protected function tr(ToolContext $ctx, string $key, array $replace = []): string
     {
         return (string) trans('ext-empire-mcp::tools.' . $key, $replace, $ctx->locale);
@@ -26,12 +33,18 @@ abstract class BaseTool extends Tool
     /** Output string of this tool: tools.<name>.out.<key>. */
     protected function out(ToolContext $ctx, string $key, array $replace = []): string
     {
-        return $this->tr($ctx, $this->name() . '.out.' . $key, $replace);
+        return (string) trans('ext-empire-mcp::' . $this->langKey() . '.out.' . $key, $replace, $ctx->locale);
     }
 
     protected function fail(ToolContext $ctx, string $key, array $replace = []): ToolException
     {
         return new ToolException($this->tr($ctx, 'errors.' . $key, $replace));
+    }
+
+    /** Turns an error raised by a pure helper in Lib/ into a localized ToolException (tools.errors.<key>). */
+    protected function libError(ToolContext $ctx, LibException $e): ToolException
+    {
+        return $this->fail($ctx, $e->key, $e->replace);
     }
 
     protected function label(ToolContext $ctx, string $key): string
@@ -43,7 +56,7 @@ abstract class BaseTool extends Tool
 
     private function desc(string $param): string
     {
-        return (string) trans('ext-empire-mcp::tools.' . $this->name() . '.params.' . $param);
+        return (string) trans('ext-empire-mcp::' . $this->langKey() . '.params.' . $param);
     }
 
     protected function pStr(string $param): array
@@ -64,6 +77,12 @@ abstract class BaseTool extends Tool
     protected function pArr(string $param): array
     {
         return ['type' => 'array', 'items' => ['type' => 'string'], 'description' => $this->desc($param)];
+    }
+
+    /** An array of objects; `$items` is the JSON schema of one element. */
+    protected function pObjects(string $param, array $items): array
+    {
+        return ['type' => 'array', 'items' => $items, 'description' => $this->desc($param)];
     }
 
     protected function pEnum(string $param, array $values): array
@@ -139,6 +158,42 @@ abstract class BaseTool extends Tool
     protected function vCron(ToolContext $ctx, $v, string $labelKey): string
     {
         return $ctx->cron($v, $this->label($ctx, $labelKey));
+    }
+
+    // ---------- file access ----------
+
+    /**
+     * The whole text of a server file through the Client API (`files/contents`; the panel itself caps it, 4 MB by
+     * default). Empty files come back as ''.
+     */
+    protected function fetchFile(ToolContext $ctx, string $file): string
+    {
+        $t = $ctx->api->get($this->sv($ctx) . '/files/contents', ['file' => $file]);
+
+        if ($t === null) {
+            return '';
+        }
+
+        return is_string($t) ? $t : (string) json_encode($t, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** True when the bytes look like UTF-8 text (no NUL in the first 8 KB, valid UTF-8). */
+    protected function isText(string $bytes): bool
+    {
+        return ! str_contains(substr($bytes, 0, 8192), "\0") && mb_check_encoding($bytes, 'UTF-8');
+    }
+
+    /** A sha256 argument (64 hex chars, any case) or null when absent. */
+    protected function vSha(ToolContext $ctx, $v): ?string
+    {
+        if ($v === null || $v === '') {
+            return null;
+        }
+        if (! is_string($v) || preg_match('/^[a-fA-F0-9]{64}$/', $v) !== 1) {
+            throw $this->fail($ctx, 'sha_invalid');
+        }
+
+        return strtolower($v);
     }
 
     // ---------- formatting ----------

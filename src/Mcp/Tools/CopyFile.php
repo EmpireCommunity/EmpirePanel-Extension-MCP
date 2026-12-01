@@ -14,6 +14,7 @@ class CopyFile extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $file = $this->vFile($ctx, $args['file'] ?? null);
         $ctx->api->post($this->sv($ctx) . '/files/copy', [], ['location' => $file]);
 

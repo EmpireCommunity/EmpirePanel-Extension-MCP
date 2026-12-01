@@ -21,10 +21,21 @@ final class Info
             return self::$version;
         }
 
-        $file = dirname(__DIR__, 2).'/extension.json';
-        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        // Next to the provider (installed or source checkout); the working directory is a last resort for
+        // partial copies (for example a test run that mounted only src/).
+        $candidates = [dirname(__DIR__, 2).'/extension.json'];
+        if (($cwd = getcwd()) !== false) {
+            $candidates[] = $cwd.'/extension.json';
+        }
 
-        return self::$version = is_array($data) && is_string($data['version'] ?? null) ? $data['version'] : '0.0.0';
+        foreach ($candidates as $file) {
+            $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+            if (is_array($data) && ($data['id'] ?? null) === self::ID && is_string($data['version'] ?? null)) {
+                return self::$version = $data['version'];
+            }
+        }
+
+        return self::$version = '0.0.0';
     }
 
     /** Absolute path of the extension's lang directory. */

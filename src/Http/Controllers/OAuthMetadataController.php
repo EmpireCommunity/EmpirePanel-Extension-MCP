@@ -23,6 +23,7 @@ final class OAuthMetadataController extends Controller
             'authorization_servers' => [$issuer],
             'bearer_methods_supported' => ['header'],
             'scopes_supported' => [OAuthConfig::SCOPE],
+            'resource_name' => (string) config('app.name', 'Pterodactyl'),
         ]);
     }
 
@@ -43,6 +44,8 @@ final class OAuthMetadataController extends Controller
             'token_endpoint_auth_methods_supported' => ['none'],
             'revocation_endpoint_auth_methods_supported' => ['none'],
             'scopes_supported' => [OAuthConfig::SCOPE],
+            // RFC 9207: every authorization response (errors too) carries iss.
+            'authorization_response_iss_parameter_supported' => true,
         ]);
     }
 }

@@ -15,6 +15,7 @@ class RenameServer extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $body = ['name' => trim($this->vText($ctx, $args['name'] ?? '', 191, 'name'))];
         if ($body['name'] === '') {
             throw $this->fail($ctx, 'empty', ['what' => $this->label($ctx, 'name')]);

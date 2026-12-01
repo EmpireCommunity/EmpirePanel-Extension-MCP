@@ -15,6 +15,7 @@ class DeleteBackup extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $uuid = $this->vUuid($ctx, $args['backup'] ?? null, 'backup');
         $ctx->api->delete($this->sv($ctx) . '/backups/' . rawurlencode($uuid));
 

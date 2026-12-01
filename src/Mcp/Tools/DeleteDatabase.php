@@ -15,6 +15,7 @@ class DeleteDatabase extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $db = trim((string) ($args['database'] ?? ''));
         if (! preg_match('/^[A-Za-z0-9]{1,64}$/', $db)) {
             throw $this->fail($ctx, 'db_id');

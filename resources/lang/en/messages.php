@@ -39,6 +39,11 @@ return [
         'network' => 'Network ports',
         'users' => 'Other users on the server',
         'reinstall' => 'Reinstall server',
+        'admin' => 'Panel administration (administrators only)',
+    ],
+
+    'groups_hint' => [
+        'admin' => 'Lets an administrator\'s agent create, suspend and delete servers across the whole panel. Off unless the panel owner allows it.',
     ],
 
     'account' => [
@@ -82,6 +87,10 @@ return [
                 'name' => 'VS Code',
                 'help' => 'Open the Command Palette, run "MCP: Open User Configuration", and add this. VS Code then opens your browser to sign in.',
             ],
+            'gemini' => [
+                'name' => 'Gemini CLI',
+                'help' => 'Run this command in a terminal, then type /mcp auth followed by the server name inside Gemini CLI. A browser window opens so you can approve access.',
+            ],
             'codex' => [
                 'name' => 'Codex',
                 'help' => 'Run this command, then run the sign-in command below so a browser window opens.',
@@ -112,6 +121,19 @@ return [
             'discard' => 'Undo changes',
         ],
 
+        'tools' => [
+            'title' => 'Available tools',
+            'intro' => 'These are the actions your agent can use right now, based on your settings and your administrator\'s limits.',
+            'show' => 'Show :count tools',
+            'hide' => 'Hide tools',
+            'empty' => 'No tools are available with your current settings.',
+            'level_read' => 'Read only',
+            'level_standard' => 'Standard',
+            'level_full' => 'Full',
+            'asks_confirm' => 'Asks you to confirm',
+            'root_only' => 'Administrators only',
+        ],
+
         'connections' => [
             'title' => 'Connected agents',
             'empty' => 'No agent is connected yet.',
@@ -140,6 +162,7 @@ return [
         'kind_web' => 'A website. Make sure you recognise this address.',
         'kind_loopback' => 'An app running on this computer.',
         'kind_app' => 'An app installed on your device.',
+        'web_warning' => 'This is a website (:host), not an app on your computer. Anyone who controls it will receive access to your servers. Only continue if you trust it.',
         'name_warning' => 'The name above is chosen by the app itself and is not verified. Trust the address, not the name.',
         'reconnect' => 'This app is already connected. Allowing keeps using that connection (no new key is created).',
         'cannot_approve' => 'This request cannot be approved right now.',
@@ -179,12 +202,17 @@ return [
             'max_level' => 'Highest level a user can choose',
             'enabled_groups' => 'Available tool groups',
             'enabled_groups_hint' => 'Users can only turn on what is enabled here.',
+            'allow_admin_tools' => 'Allow administrator tools',
+            'allow_admin_tools_hint' => 'Lets agents of root administrators use the "admin" tools. Also needs the "admin" group above.',
+            'allow_admin_tools_warning' => 'Warning: with this on, an agent signed in as a root administrator can create, suspend and delete servers for the whole panel. Turn it on only if you accept that risk.',
         ],
 
         'security' => [
             'title' => 'Security and limits',
             'accept_api_keys' => 'Also accept API keys',
             'accept_api_keys_hint' => 'Lets apps without browser sign-in use a personal API key (ptlc_) instead.',
+            'notify_on_connect' => 'Email users when a new agent connects',
+            'notify_on_connect_hint' => 'Sent through the panel\'s mail settings. Skipped quietly when mail is not set up.',
             'access_token_ttl' => 'Access token lifetime (seconds)',
             'access_token_ttl_hint' => 'Between 300 and 86400.',
             'refresh_token_ttl_days' => 'Stay signed in for (days)',

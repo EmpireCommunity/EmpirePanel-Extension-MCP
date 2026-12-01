@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace EmpireMcp\Http\Controllers;
 
+use EmpireMcp\Mcp\Tool;
+use EmpireMcp\Mcp\ToolRegistry;
 use EmpireMcp\Support\Locale;
 use EmpireMcp\Support\Policy;
 use EmpireMcp\Support\Settings;
@@ -20,7 +22,12 @@ use Pterodactyl\Models\User;
  */
 class AccountPrefsController extends ClientApiController
 {
-    public function __construct(private readonly Settings $settings) {}
+    private readonly ToolRegistry $tools;
+
+    public function __construct(private readonly Settings $settings, ?ToolRegistry $tools = null)
+    {
+        $this->tools = $tools ?? app(ToolRegistry::class);
+    }
 
     public function state(Request $request): JsonResponse
     {
@@ -36,19 +43,35 @@ class AccountPrefsController extends ClientApiController
         $mcpUrl = rtrim((string) config('app.url'), '/').'/mcp';
         $serverName = $this->settings->string('server_name');
 
+        $adminTools = $policy->adminToolsAvailable();
+
         return $this->respond([
             'allowed' => $reason === null,
             'reason' => $reason,
+            'is_root_admin' => (bool) $user->root_admin,
             'admin' => [
                 'max_level' => $this->settings->maxLevel(),
-                'enabled_groups' => $this->settings->enabledGroups(),
+                'enabled_groups' => $this->visibleGroups($this->settings->enabledGroups(), (bool) $user->root_admin),
                 'server_name' => $serverName,
                 'accept_api_keys' => $this->settings->bool('accept_api_keys'),
+                // True only for a root administrator while the admin switch is on: the UI shows the admin group then.
+                'allow_admin_tools' => $adminTools,
             ],
-        ] + $this->prefsPayload($user) + [
+        ] + $this->prefsPayload($user, $adminTools) + [
             'servers' => $servers,
             'mcp_url' => $mcpUrl,
             'prompt' => Locale::t('account.prompt', ['server_name' => $serverName, 'mcp_url' => $mcpUrl], $locale),
+            'tools' => array_map(
+                fn (Tool $t): array => [
+                    'name' => $t->name(),
+                    'group' => $t->group(),
+                    'level' => $t->level(),
+                    'mutates' => $t->mutates(),
+                    'root_only' => $t->rootOnly(),
+                    'description' => $this->tools->description($t, $locale),
+                ],
+                $this->tools->visibleFor($policy),
+            ),
         ]);
     }
 
@@ -76,17 +99,39 @@ class AccountPrefsController extends ClientApiController
             }
         }
 
+        // The admin group is for root administrators only; anyone else asking for it simply does not get it.
+        if (isset($data['groups']) && ! $user->root_admin) {
+            $data['groups'] = array_values(array_diff($data['groups'], [Settings::ADMIN_GROUP]));
+        }
+
         $this->settings->savePrefs($user, $data);
 
-        return $this->respond($this->prefsPayload($user));
+        $policy = new Policy($user, $this->settings, Locale::resolve($user->language));
+
+        return $this->respond($this->prefsPayload($user, $policy->adminToolsAvailable()));
     }
 
-    /** @return array{prefs: array, effective: array} */
-    private function prefsPayload(User $user): array
+    /**
+     * Preferences and effective settings as the account screen sees them: the `admin` group is shown in prefs only to
+     * root administrators, and is effective only while `allow_admin_tools` is on.
+     *
+     * @return array{prefs: array, effective: array}
+     */
+    private function prefsPayload(User $user, bool $adminTools): array
     {
         $prefs = $this->settings->prefs($user);
+        $effective = $this->settings->effective($prefs);
+        $prefs['groups'] = $this->visibleGroups($prefs['groups'], (bool) $user->root_admin);
+        $effective['groups'] = $this->visibleGroups($effective['groups'], $adminTools);
 
-        return ['prefs' => $prefs, 'effective' => $this->settings->effective($prefs)];
+        return ['prefs' => $prefs, 'effective' => $effective];
+    }
+
+    /** @param list<string> $groups
+     * @return list<string> */
+    private function visibleGroups(array $groups, bool $adminTools): array
+    {
+        return $adminTools ? array_values($groups) : array_values(array_diff($groups, [Settings::ADMIN_GROUP]));
     }
 
     /** @param list<string> $identifiers */

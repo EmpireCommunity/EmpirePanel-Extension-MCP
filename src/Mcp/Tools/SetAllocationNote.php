@@ -14,6 +14,7 @@ class SetAllocationNote extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $id = $this->vInt($ctx, $args['allocation'] ?? null, 'allocation');
         $ctx->api->post($this->sv($ctx) . '/network/allocations/' . $id, [], ['notes' => $this->vText($ctx, $args['notes'] ?? '', 255, 'notes')]);
 

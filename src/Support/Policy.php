@@ -6,12 +6,14 @@ namespace EmpireMcp\Support;
 
 use EmpireMcp\Mcp\Tool;
 use Illuminate\Support\Facades\RateLimiter;
+use Pterodactyl\Http\Middleware\RequireTwoFactorAuthentication;
 use Pterodactyl\Models\User;
 
 /**
  * The access policy of one user (SPEC §6.4), evaluated in this order:
  * admin `enabled` → `access_mode` (root administrators always pass every mode, `listed` included) → user `enabled` → group → level →
- * server allow-list → rate limit. Every denial is a localized sentence.
+ * server allow-list → rate limit. Every denial is a localized sentence. The panel's 2FA requirement is part of the admin
+ * denial; root-only tools additionally need a root administrator and the admin setting allow_admin_tools.
  *
  * Tools use: level(), levelAtLeast(), allowsServer(), serverFilter(), allowsGroup().
  */
@@ -45,6 +47,11 @@ final class Policy
             return $this->t('disabled');
         }
 
+        // The panel's own rule (RequireTwoFactorAuthentication): accounts that must have 2FA cannot act without it.
+        if ($this->twoFactorMissing()) {
+            return $this->t('two_factor');
+        }
+
         if ($this->user->root_admin) {
             return null;
         }
@@ -62,6 +69,24 @@ final class Policy
         }
 
         return null;
+    }
+
+    /** True when the panel requires 2FA for this user's role (config pterodactyl.auth.2fa_required) and the user has none. */
+    public function twoFactorMissing(): bool
+    {
+        $configured = filter_var(config('pterodactyl.auth.2fa_required'), FILTER_VALIDATE_INT);
+        $level = $configured === false ? RequireTwoFactorAuthentication::LEVEL_NONE : $configured;
+
+        return ! $this->user->use_totp && (
+            $level === RequireTwoFactorAuthentication::LEVEL_ALL
+            || ($level === RequireTwoFactorAuthentication::LEVEL_ADMIN && $this->user->root_admin)
+        );
+    }
+
+    /** Root-only tools may be used by this user: a root administrator, and the admin switch allow_admin_tools is on. */
+    public function adminToolsAvailable(): bool
+    {
+        return (bool) $this->user->root_admin && $this->settings->allowAdminTools();
     }
 
     public function allowed(): bool
@@ -86,10 +111,16 @@ final class Policy
         return (self::RANK[$this->level()] ?? 0) >= (self::RANK[$level] ?? 99);
     }
 
-    /** @return list<string> effective groups = user groups ∩ admin enabled groups */
+    /**
+     * Effective groups = user groups ∩ admin enabled groups; the admin group only counts when admin tools are available.
+     *
+     * @return list<string>
+     */
     public function groups(): array
     {
-        return $this->settings->effective($this->prefs())['groups'];
+        $groups = $this->settings->effective($this->prefs())['groups'];
+
+        return $this->adminToolsAvailable() ? $groups : array_values(array_diff($groups, [Settings::ADMIN_GROUP]));
     }
 
     public function allowsGroup(string $group): bool
@@ -100,6 +131,9 @@ final class Policy
     /** Reason the tool may not be used (group, level), or null. Does not check the global/user switches. */
     public function toolDenial(Tool $tool): ?string
     {
+        if ($tool->rootOnly() && ! $this->adminToolsAvailable()) {
+            return $this->t($this->user->root_admin ? 'admin_tools_off' : 'root_only');
+        }
         if (! $this->allowsGroup($tool->group())) {
             return $this->t('group_off', ['group' => $tool->group()]);
         }

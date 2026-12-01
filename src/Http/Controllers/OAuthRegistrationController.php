@@ -59,18 +59,25 @@ final class OAuthRegistrationController extends Controller
         if (! is_string($name)) {
             return $this->oauthError('invalid_client_metadata', 'client_name must be a string.');
         }
-        $name = preg_replace('/[\x00-\x1f\x7f]/u', '', $name);
-        if ($name === null) {
-            return $this->oauthError('invalid_client_metadata', 'client_name must be valid UTF-8.');
-        }
-        $name = trim($name);
-        if ($name === '') {
-            $name = 'MCP client';
-        }
         if (mb_strlen($name) > 100) {
             return $this->oauthError('invalid_client_metadata', 'client_name must be at most 100 characters.');
         }
+        // The name is shown on the consent screen, in the e-mail and as the API key memo, and a client picks it
+        // freely: keep letters, digits, spaces and . _ ( ) - only, so it cannot carry links, markup or fake prompts.
+        // (Charset adapted from pandadevv/panel-mcp, MIT.)
+        $name = preg_replace('/[^\p{L}\p{N} ._()\-]+/u', '', $name);
+        if ($name === null) {
+            return $this->oauthError('invalid_client_metadata', 'client_name must be valid UTF-8.');
+        }
+        $name = trim(preg_replace('/ {2,}/', ' ', $name) ?? $name);
+        if ($name === '') {
+            $name = 'MCP client';
+        }
 
+        // Open registration: when the table is full, forget the clients nobody ever used before refusing.
+        if (DB::table(ClientRepository::TABLE)->count() >= ClientRepository::MAX_CLIENTS) {
+            Pruner::run();
+        }
         if (DB::table(ClientRepository::TABLE)->count() >= ClientRepository::MAX_CLIENTS) {
             return $this->oauthError('temporarily_unavailable', 'Too many registered clients, try again later.', 503);
         }

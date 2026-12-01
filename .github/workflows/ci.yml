@@ -48,13 +48,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Legal files shipped in the package match the repository root
+        run: |
+          cmp LICENSE resources/legal/LICENSE
+          cmp THIRD_PARTY_NOTICES.md resources/legal/THIRD_PARTY_NOTICES.md
       - name: php -l on every PHP file
         run: |
           docker run --rm --network none --entrypoint sh -v "$PWD:/ext:ro" -w /ext "$PANEL_IMAGE" -c \
             'find . -name "*.php" -not -path "./node_modules/*" -not -path "./vendor/*" -not -path "./.panel/*" -print0 | xargs -0 -n1 php -l && echo "all PHP files parse"'
       - name: PHP tests (panel image, no network, in-memory sqlite)
         run: |
-          for t in tests/smoke.php tests/Tools/run.php tests/OAuth/oauth-flow.php tests/lang.php tests/Integration/boot.php; do
+          for t in tests/smoke.php tests/Tools/run.php tests/Tools/admin.php tests/OAuth/oauth-flow.php tests/OAuth/discovery.php tests/lang.php tests/Integration/boot.php; do
             echo "==> $t"
             docker run --rm --network none --entrypoint php -v "$PWD:/ext:ro" -w /ext \
               -e CACHE_STORE=array -e CACHE_DRIVER=array -e SESSION_DRIVER=array -e QUEUE_CONNECTION=sync \

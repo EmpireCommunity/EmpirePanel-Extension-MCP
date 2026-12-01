@@ -43,7 +43,7 @@ final class OAuthAuthorizeController extends Controller
             return $this->errorPage(trans('ext-empire-mcp::oauth.page.invalid_redirect'));
         }
         $fail = fn (string $error, string $description): RedirectResponse => $this->redirectAway(
-            RedirectUris::withParams($redirectUri, ['error' => $error, 'error_description' => $description, 'state' => $state])
+            RedirectUris::response($redirectUri, ['error' => $error, 'error_description' => $description, 'state' => $state])
         );
 
         if (! OAuthConfig::enabled()) {
@@ -59,8 +59,8 @@ final class OAuthAuthorizeController extends Controller
         if ($this->param($request, 'code_challenge_method') !== 'S256') {
             return $fail('invalid_request', 'code_challenge_method must be S256.');
         }
-        $resource = $this->param($request, 'resource');
-        if ($resource !== '' && rtrim($resource, '/') !== OAuthConfig::issuer()) {
+        $resource = $request->query('resource');
+        if (! OAuthConfig::resourceValid($resource)) {
             return $fail('invalid_target', 'The resource parameter must be '.OAuthConfig::issuer().'.');
         }
 
@@ -71,7 +71,7 @@ final class OAuthAuthorizeController extends Controller
             'redirect_uri' => $redirectUri,
             'code_challenge' => $challenge,
             'state' => $state,
-            'resource' => $resource === '' ? null : $resource,
+            'resource' => is_string($resource) && $resource !== '' ? $resource : null,
         ]);
 
         return $this->redirectAway('/account/mcp/authorize/'.$id);

@@ -144,10 +144,18 @@ export default function AdminForm() {
                                     checked={enabledGroups.includes(g)}
                                     onChange={(on) => toggleGroup(g, on)}
                                     label={t(`groups.${g}`)}
+                                    description={g === 'admin' ? t('groups_hint.admin') : undefined}
                                 />
                             ))}
                         </div>
                     </div>
+                    <Switch
+                        checked={form.allow_admin_tools}
+                        onChange={(v) => set('allow_admin_tools', v)}
+                        label={t('admin.general.allow_admin_tools')}
+                        description={t('admin.general.allow_admin_tools_hint')}
+                    />
+                    {form.allow_admin_tools && <Alert type={'warning'}>{t('admin.general.allow_admin_tools_warning')}</Alert>}
                 </div>
             </Card>
 
@@ -158,6 +166,12 @@ export default function AdminForm() {
                         onChange={(v) => set('accept_api_keys', v)}
                         label={t('admin.security.accept_api_keys')}
                         description={t('admin.security.accept_api_keys_hint')}
+                    />
+                    <Switch
+                        checked={form.notify_on_connect}
+                        onChange={(v) => set('notify_on_connect', v)}
+                        label={t('admin.security.notify_on_connect')}
+                        description={t('admin.security.notify_on_connect_hint')}
                     />
                     {num('access_token_ttl', 300, 86400)}
                     {num('refresh_token_ttl_days', 1, 365)}

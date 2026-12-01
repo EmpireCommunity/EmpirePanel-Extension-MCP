@@ -73,7 +73,7 @@ final class OAuthRequestController extends Controller
             'resource' => $pending['resource'] ?? null,
         ]);
 
-        return $this->json(['redirect_to' => RedirectUris::withParams((string) $pending['redirect_uri'], [
+        return $this->json(['redirect_to' => RedirectUris::response((string) $pending['redirect_uri'], [
             'code' => $code,
             'state' => $pending['state'] ?? null,
         ])]);
@@ -88,7 +88,7 @@ final class OAuthRequestController extends Controller
             abort(404, OAuthText::t('errors.request_expired', [], $user));
         }
 
-        return $this->json(['redirect_to' => RedirectUris::withParams((string) $pending['redirect_uri'], [
+        return $this->json(['redirect_to' => RedirectUris::response((string) $pending['redirect_uri'], [
             'error' => 'access_denied',
             'error_description' => 'The user denied the request.',
             'state' => $pending['state'] ?? null,

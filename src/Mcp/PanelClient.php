@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EmpireMcp\Mcp;
 
+use EmpireMcp\Support\ActivityTag;
 use EmpireMcp\Support\Info;
 use EmpireMcp\Support\Locale;
 use EmpireMcp\Support\Settings;
@@ -21,6 +22,10 @@ use Throwable;
  */
 class PanelClient
 {
+    public const string AREA_CLIENT = 'client';
+
+    public const string AREA_APPLICATION = 'application';
+
     public const string ACCEPT = 'application/vnd.pterodactyl.v1+json';
 
     public function __construct(
@@ -29,9 +34,11 @@ class PanelClient
         private readonly ?string $hostHeader = null,
         private readonly string $locale = Locale::FALLBACK,
         private readonly int $timeout = 30,
+        private readonly string $area = self::AREA_CLIENT,
+        private readonly ?int $connectionId = null,
     ) {}
 
-    public static function for(string $apiKey, Settings $settings, string $locale = Locale::FALLBACK): self
+    public static function for(string $apiKey, Settings $settings, string $locale = Locale::FALLBACK, ?int $connectionId = null): self
     {
         $app = rtrim((string) config('app.url'), '/');
         $internal = $settings->string('internal_api_url');
@@ -45,13 +52,19 @@ class PanelClient
             }
         }
 
-        return new self($apiKey, $internal !== '' ? $internal : $app, $host !== null && $host !== '' ? $host : null, $locale);
+        return new self($apiKey, $internal !== '' ? $internal : $app, $host !== null && $host !== '' ? $host : null, $locale, connectionId: $connectionId);
     }
 
     /** A copy of this client that reports errors in another locale. */
     public function withLocale(string $locale): self
     {
-        return new self($this->apiKey, $this->baseUrl, $this->hostHeader, $locale, $this->timeout);
+        return new self($this->apiKey, $this->baseUrl, $this->hostHeader, $locale, $this->timeout, $this->area, $this->connectionId);
+    }
+
+    /** A copy of this client bound to the Application API (`/api/application/`): same key, host and locale. */
+    public function asApplication(): self
+    {
+        return new self($this->apiKey, $this->baseUrl, $this->hostHeader, $this->locale, $this->timeout, self::AREA_APPLICATION, $this->connectionId);
     }
 
     /** @return array|string|null decoded JSON, raw text for non-JSON bodies, null for empty bodies */
@@ -68,6 +81,11 @@ class PanelClient
     public function put(string $path, array $query = [], mixed $json = null, ?string $rawBody = null): array|string|null
     {
         return $this->request('PUT', $path, $query, $json, $rawBody);
+    }
+
+    public function patch(string $path, array $query = [], mixed $json = null, ?string $rawBody = null): array|string|null
+    {
+        return $this->request('PATCH', $path, $query, $json, $rawBody);
     }
 
     public function delete(string $path, array $query = [], mixed $json = null, ?string $rawBody = null): array|string|null
@@ -104,7 +122,7 @@ class PanelClient
         return $this->decode($response);
     }
 
-    /** The absolute URL for a client API path, refusing anything that could leave `/api/client/`. */
+    /** The absolute URL for an API path, refusing anything that could leave `/api/<area>/` (client or application). */
     public function url(string $path): string
     {
         $path = ltrim($path, '/');
@@ -119,12 +137,13 @@ class PanelClient
             throw new ToolException($this->t('panel.outside'));
         }
 
-        return $this->baseUrl.'/api/client'.($path === '' ? '' : '/'.$path);
+        return $this->baseUrl.'/api/'.$this->area.($path === '' ? '' : '/'.$path);
     }
 
     private function pending(): PendingRequest
     {
-        $headers = ['Accept' => self::ACCEPT];
+        // The activity tag makes the panel mark log entries this request creates as "via MCP" (see ActivityTag).
+        $headers = ['Accept' => self::ACCEPT] + ActivityTag::headers($this->apiKey, $this->connectionId);
         if ($this->hostHeader !== null) {
             $headers['Host'] = $this->hostHeader;
         }

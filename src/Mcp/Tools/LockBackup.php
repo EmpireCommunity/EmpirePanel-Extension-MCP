@@ -15,6 +15,7 @@ class LockBackup extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $uuid = $this->vUuid($ctx, $args['backup'] ?? null, 'backup');
         $r = $ctx->api->post($this->sv($ctx) . '/backups/' . rawurlencode($uuid) . '/lock');
 

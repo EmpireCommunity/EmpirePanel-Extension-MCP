@@ -15,6 +15,7 @@ class CreateDatabase extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $name = trim((string) ($args['name'] ?? ''));
         if (! preg_match('/^[A-Za-z0-9_\-.]{1,48}$/', $name)) {
             throw $this->fail($ctx, 'db_name');

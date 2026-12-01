@@ -14,6 +14,7 @@ class Compress extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $r = $ctx->api->post($this->sv($ctx) . '/files/compress', [], [
             'root' => $this->vPath($ctx, $args['directory'] ?? null),
             'files' => $this->vNames($ctx, $args['items'] ?? null),

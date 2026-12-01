@@ -14,6 +14,7 @@ class AddAllocation extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $r = $ctx->api->post($this->sv($ctx) . '/network/allocations');
         $p = $r['attributes'] ?? [];
 

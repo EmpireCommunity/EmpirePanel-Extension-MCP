@@ -15,6 +15,7 @@ class RunSchedule extends ScheduleTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $ctx->api->post($this->schedulePath($ctx, $args) . '/execute');
 
         return $this->out($ctx, 'done');

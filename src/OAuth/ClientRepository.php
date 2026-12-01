@@ -43,7 +43,8 @@ final class ClientRepository
 
         $existing = DB::table(self::TABLE)->where('client_name', $name)->where('redirect_uris', $encoded)->value('id');
         if (is_string($existing)) {
-            self::touch($existing);
+            // Never-used clients are purged 2 days after creation (Pruner): registering again starts that clock over.
+            DB::table(self::TABLE)->where('id', $existing)->whereNull('last_used_at')->update(['created_at' => now()]);
 
             return $existing;
         }

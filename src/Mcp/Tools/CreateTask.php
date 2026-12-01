@@ -15,6 +15,7 @@ class CreateTask extends ScheduleTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $path = $this->schedulePath($ctx, $args) . '/tasks';
         $r = $ctx->api->post($path, [], $this->taskBody($args, $ctx));
 

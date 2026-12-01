@@ -107,8 +107,11 @@ API Credentials** and send it as `Authorization: Bearer ptlc_...`; treat it like
 
 ## Troubleshooting
 
-- *The browser says the page cannot be found / the client says "discovery failed"*: ask your admin to add the proxy
-  rewrites in [reverse-proxy.md](reverse-proxy.md).
+- *The browser says the page cannot be found / the client says "discovery failed"*: the extension serves its own
+  discovery documents, so this usually means a proxy or web server in front of the panel answers `/.well-known/` itself.
+  Ask your admin to check it (the optional rewrites in [reverse-proxy.md](reverse-proxy.md) are the fallback).
+- *"Two-factor authentication required"*: the panel requires 2FA for your account; turn it on in your account settings
+  and connect again.
 - *"Not allowed"*: the admin has not enabled MCP for your account (Admin → MCP).
 - *The agent cannot see a server*: check **Allowed servers** on the AI Agent screen.
 - *Reset a connection*: press **Disconnect** on the AI Agent screen and add the server again.

@@ -66,9 +66,21 @@ final class ConnectionManager
      */
     public static function findOrCreate(User $user, string $clientId, string $clientName): int
     {
+        return self::ensure($user, $clientId, $clientName)[0];
+    }
+
+    /**
+     * Like {@see findOrCreate()}, also telling whether the connection is new (false for a reconnect).
+     *
+     * @return array{0: int, 1: bool} connection id and whether it was just created
+     *
+     * @throws OAuthException
+     */
+    public static function ensure(User $user, string $clientId, string $clientName): array
+    {
         $existing = self::findActive($user->id, $clientId);
         if ($existing !== null) {
-            return (int) $existing->id;
+            return [(int) $existing->id, false];
         }
         if (self::limitDenial($user, $clientId) !== null) {
             throw new OAuthException('invalid_grant', 'The connection or API key limit of this account has been reached.');
@@ -76,7 +88,7 @@ final class ConnectionManager
 
         [$apiKeyId, $secret] = self::createApiKey($user, $clientName);
 
-        return (int) DB::table(self::TABLE)->insertGetId([
+        $id = (int) DB::table(self::TABLE)->insertGetId([
             'user_id' => $user->id,
             'client_id' => $clientId,
             'api_key_id' => $apiKeyId,
@@ -86,6 +98,8 @@ final class ConnectionManager
             'last_ip' => null,
             'revoked_at' => null,
         ]);
+
+        return [$id, true];
     }
 
     /**

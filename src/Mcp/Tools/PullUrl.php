@@ -21,6 +21,7 @@ class PullUrl extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $final = $this->resolve($ctx, $args['url'] ?? '');
         $body = ['url' => $final, 'directory' => $this->vPath($ctx, $args['directory'] ?? null)];
         if (! empty($args['filename'])) {

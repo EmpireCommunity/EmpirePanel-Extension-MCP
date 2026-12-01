@@ -28,6 +28,24 @@ abstract class Tool
         return true;
     }
 
+    /**
+     * Translation key prefix (namespace-relative): `<langKey>.description`, `<langKey>.params.<param>` and
+     * `<langKey>.confirm` live in `resources/lang/<locale>/`. Admin tools override this with `tools_admin.<name>`.
+     */
+    public function langKey(): string
+    {
+        return 'tools.'.$this->name();
+    }
+
+    /**
+     * Root-only tools are hidden from `tools/list` and refused in `tools/call` unless the user is a root administrator
+     * AND the admin setting `allow_admin_tools` is on. They use `ToolContext::application()`.
+     */
+    public function rootOnly(): bool
+    {
+        return false;
+    }
+
     /** Adds a required "confirm" boolean parameter and marks the tool destructive. */
     public function mutates(): bool
     {

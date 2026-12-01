@@ -21,8 +21,11 @@ desconecta o agente quando quiser. As instruções de cada programa estão em [c
 
 ## Recursos
 
-- **52 ferramentas em 12 grupos**: servidores, energia, console, inicialização, arquivos, mods (baixar por link),
-  backups, bancos de dados, agendamentos, rede, usuários (subusuários) e reinstalar.
+- **57 ferramentas em 12 grupos** para os usuários (lista abaixo), mais **12 ferramentas de administrador** que vêm
+  **desligadas**. Além do básico, o agente consegue ler arquivos grandes por partes ou com filtro, editar um arquivo com
+  segurança (ele recusa se o arquivo mudou no meio do caminho), procurar texto nos arquivos do servidor, esperar uma
+  linha do console depois de um comando ou de ligar/desligar, olhar dentro de um `.jar` de mod (qual mod é, do que
+  depende, resumo de uma `.class`) e pegar um link pronto para enviar arquivos grandes.
 - **Três níveis por usuário**: `read` (só olhar), `standard` (alterar, sem apagar dados) e `full` (apagar, restaurar,
   reinstalar, forçar parada). O administrador define o nível mais alto permitido.
 - **Servidores permitidos por usuário**: "Todos os servidores (inclui os novos)" ou uma lista escolhida.
@@ -32,14 +35,42 @@ desconecta o agente quando quiser. As instruções de cada programa estão em [c
 - **Página do administrador**: chave geral (liga/desliga), quem pode usar, limites, domínios de download e endereços
   mostrados aos usuários, além do resumo de uso e de todas as conexões.
 - Tudo passa pela API de cliente do próprio painel, então as permissões do painel e o registro de atividade continuam
-  valendo.
+  valendo. O que o agente fizer aparece no registro de atividade do painel marcado como **via MCP**.
+- Um servidor suspenso, instalando, restaurando backup, em transferência ou num nó em manutenção não é alterado pelo
+  agente; ele recebe o motivo.
+- **Aviso por e-mail** quando um agente novo se conecta à sua conta (precisa do e-mail do painel configurado).
+- Respeita a **verificação em duas etapas** do painel: conta que precisa de 2FA não conecta agente sem ela.
+
+### Ferramentas
+
+| Grupo | Ferramentas |
+|---|---|
+| `servers` | `list_servers`, `server_details`, `server_status`, `server_activity`, `rename_server` |
+| `power` | `power` (ligar, desligar, reiniciar, forçar; pode esperar o estado chegar) |
+| `console` | `read_console`, `send_command`, `wait_for_console` |
+| `startup` | `list_startup`, `set_startup_variable`, `set_docker_image` |
+| `files` | `list_files`, `read_file`, `search_files`, `inspect_archive`, `write_file`, `edit_file`, `create_folder`, `move`, `copy_file`, `compress`, `decompress`, `chmod`, `delete_files`, `file_download_link`, `upload_file_url` |
+| `mods` | `pull_url` |
+| `backups` | `list_backups`, `create_backup`, `backup_download_link`, `lock_backup`, `restore_backup`, `delete_backup` |
+| `databases` | `list_databases`, `create_database`, `rotate_database_password`, `delete_database` |
+| `schedules` | `list_schedules`, `create_schedule`, `update_schedule`, `run_schedule`, `delete_schedule`, `create_task`, `update_task`, `delete_task` |
+| `network` | `list_allocations`, `add_allocation`, `set_allocation_note`, `set_primary_allocation`, `remove_allocation` |
+| `users` | `list_permissions`, `list_subusers`, `create_subuser`, `update_subuser`, `remove_subuser` |
+| `reinstall` | `reinstall_server` |
+| `admin` | `admin_list_nodes`, `admin_list_eggs`, `admin_list_users`, `admin_list_all_servers`, `admin_server_info`, `admin_create_server`, `admin_update_build`, `admin_update_startup`, `admin_suspend_server`, `admin_unsuspend_server`, `admin_reinstall_server`, `admin_delete_server` |
+
+> **As ferramentas de administrador mexem no painel inteiro, não em um servidor só** (criar e apagar servidores, mudar
+> limites, suspender, listar todos os usuários). Elas ficam escondidas e são recusadas, a não ser que **as três coisas**
+> sejam verdade: a opção `allow_admin_tools` está ligada (padrão: **desligada**), o usuário é administrador root e ele
+> ligou o grupo `admin` na própria tela AI Agent. Elas usam a chave do próprio usuário na API de aplicação, e apagar
+> um servidor exige o nome exato dele. Só ligue se você quer mesmo que um agente administre o painel.
 - Inglês e português do Brasil (segue o idioma do painel).
 
 ## Requisitos
 
 - Painel Pterodactyl **2.0.0-beta.2 ou mais novo** (testado na 2.0.0-beta.4), PHP 8.3+.
 - O painel precisa abrir por HTTPS no endereço `APP_URL`.
-- Um ajuste no proxy reverso é recomendado (veja abaixo).
+- Não precisa mexer no proxy reverso: a extensão responde sozinha os documentos de login (veja abaixo).
 
 ## Instalação
 
@@ -57,12 +88,15 @@ Se o painel roda em Docker, mantenha `/app/extensions` e `/app/public/assets/ext
 some quando o contêiner for recriado (o exemplo de Compose do painel já faz isso). Os usuários precisam recarregar a
 página do painel depois da instalação.
 
-### Passo do proxy reverso (recomendado)
+### Passo do proxy reverso (opcional)
 
-Alguns programas MCP procuram os documentos de login (OAuth) na **raiz do site** (`/.well-known/...`). Uma extensão não
-consegue responder nesses caminhos, então é preciso colocar três pequenas regras de reescrita no proxy. Programas que
-seguem o cabeçalho `WWW-Authenticate` funcionam sem elas, mas alguns não. Os exemplos para nginx, Traefik, Caddy e
-Apache, e um teste com `curl`, estão em [reverse-proxy.md](reverse-proxy.md) (em inglês).
+Alguns programas MCP procuram os documentos de login (OAuth) na **raiz do site** (`/.well-known/oauth-protected-resource/mcp`,
+`/.well-known/oauth-authorization-server/mcp`, `/.well-known/openid-configuration/mcp` e os dois primeiros sem `/mcp`). A
+extensão registra essas rotas por conta própria, antes da rota genérica do painel, então **não é preciso mexer no proxy**
+(verificado no 2.0.0-beta.4, com e sem `php artisan route:cache`). Teste com
+`curl -s https://painel.exemplo.com/.well-known/oauth-authorization-server/mcp`. Se voltar HTML ou 404 (um proxy ou servidor
+web respondendo `/.well-known/` por conta própria, por exemplo uma pasta estática), use as regras de reescrita para nginx,
+Traefik, Caddy e Apache em [reverse-proxy.md](reverse-proxy.md) (em inglês) como alternativa.
 
 ### Primeira configuração
 
@@ -95,11 +129,14 @@ Admin → MCP. Valores padrão na segunda coluna.
 | `internal_api_url` | vazio (= `APP_URL`) | Endereço que a extensão usa para falar com a API do próprio painel, ex.: `http://127.0.0.1`. |
 | `internal_api_host` | vazio (= host do `APP_URL`) | Cabeçalho `Host` dessas chamadas quando `internal_api_url` é um IP. |
 | `audit_retention_days` | 180 | Registros de auditoria mais antigos são apagados. |
+| `allow_admin_tools` | desligado | Deixa os administradores root usarem as 12 ferramentas `admin` (eles também precisam ligar o grupo). Desligado: ninguém vê essas ferramentas. |
+| `notify_on_connect` | ligado | Manda e-mail ao usuário quando um agente novo se conecta. Se o e-mail do painel não está configurado, não manda nada e não dá erro. |
 
 ## Segurança
 
 - **OAuth 2.1 com PKCE (S256)**, registro dinâmico só de clientes públicos, endereço de retorno exato, tokens de
-  renovação que giram (reusar um antigo revoga a conexão). Os tokens ficam guardados **com hash**.
+  renovação que giram (reusar um antigo revoga a conexão; os tokens de acesso antigos morrem a cada renovação). Os tokens
+  ficam guardados **com hash**. A identificação do emissor (RFC 9207) e o recurso exato (RFC 8707) são exigidos.
 - Aprovar uma conexão cria **uma chave da API de cliente** do usuário. Ela aparece em **Conta → Credenciais de API**
   (nota `MCP — <programa>`) e some ao desconectar.
 - A aprovação só funciona numa sessão de navegador logada, nunca por chave de API.
@@ -109,7 +146,10 @@ Admin → MCP. Valores padrão na segunda coluna.
   o nível `full`.
 - Textos que vêm dos servidores de jogo (arquivos, logs, console, atividade) são marcados como **não confiáveis**, para
   o agente não obedecer ordens escondidas ali.
-- Nenhuma chamada para fora, só para o próprio painel (loopback) e verificações `HEAD` em sites permitidos.
+- Nenhuma chamada para fora, só para o próprio painel (loopback), verificações `HEAD` em sites permitidos e uma
+  exceção: `inspect_archive` baixa o arquivo uma vez pelo link assinado que o painel devolve para o nó daquele servidor
+  (sem redirecionamento, no máximo 16 MB, fica só na memória, nunca é executado nem gravado em disco).
+- Expressões regulares, arquivos compactados e caminhos que vêm do agente são validados e têm limite (tamanho, tempo).
 - Pedidos com cabeçalho `Origin` de outro site são recusados. O corpo do pedido é limitado a 1 MB.
 - A auditoria guarda usuário, ferramenta, servidor e resultado, nunca argumentos nem conteúdo de arquivos.
 

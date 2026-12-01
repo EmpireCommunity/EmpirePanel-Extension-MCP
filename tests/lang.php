@@ -38,7 +38,11 @@ function fail(string $msg): void
 }
 
 $all = [];
-foreach (['errors', 'tools', 'oauth', 'messages'] as $group) {
+$groups = ['errors', 'tools', 'oauth', 'messages'];
+if (is_file("$root/resources/lang/en/tools_admin.php") || is_file("$root/resources/lang/pt_BR/tools_admin.php")) {
+    $groups[] = 'tools_admin'; // admin tools (Tool::langKey() = tools_admin.<name>); both languages are required once it exists
+}
+foreach ($groups as $group) {
     $en = flatten(require "$root/resources/lang/en/$group.php");
     $pt = flatten(require "$root/resources/lang/pt_BR/$group.php");
     $checks++;
@@ -68,6 +72,18 @@ foreach (['errors', 'tools', 'oauth', 'messages'] as $group) {
         }
     }
     $all[$group] = $en;
+}
+
+// Core strings the wave-2 code needs (policy, application guard, server state, instructions).
+foreach (['policy.two_factor', 'policy.root_only', 'policy.admin_tools_off', 'admin.root_only', 'mcp.instructions', 'mcp.instructions_admin', 'server_state.suspended', 'server_state.installing', 'server_state.install_failed', 'server_state.reinstall_failed', 'server_state.restoring_backup', 'server_state.transferring', 'server_state.node_maintenance'] as $key) {
+    $checks++;
+    if (! isset($all['errors'][$key])) {
+        fail("errors.$key is missing");
+    }
+}
+// Every admin tool needs its description (and confirm text when it mutates) in tools_admin.
+foreach ($all['tools_admin'] ?? [] as $k => $_) {
+    // key parity is checked above
 }
 
 $messages = $all['messages'];

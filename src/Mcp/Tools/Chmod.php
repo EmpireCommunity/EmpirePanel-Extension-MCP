@@ -18,6 +18,7 @@ class Chmod extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $mode = trim((string) ($args['mode'] ?? ''));
         if (! preg_match('/^[0-7]{3,4}$/', $mode)) {
             throw $this->fail($ctx, 'mode');

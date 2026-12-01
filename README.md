@@ -21,8 +21,11 @@ on the same screen. Per-client instructions are in [docs/clients.md](docs/client
 
 ## Features
 
-- **52 tools in 12 groups**: servers, power, console, startup, files, mods (download by URL), backups, databases,
-  schedules, network, users (subusers) and reinstall.
+- **57 tools in 12 groups** for users (listed below), plus **12 administrator tools** that are **off by default**.
+  Besides the basics, the agent can read big files in pages or with a filter, edit a file safely (it refuses if the file
+  changed meanwhile), search through a server's files, wait for a console line after a command or a power action,
+  look inside a mod `.jar` (what mod it is, its dependencies, a `.class` outline) and get a ready-to-use upload link for
+  large files.
 - **Three levels per user**: `read` (look only), `standard` (change things, nothing that destroys data) and `full`
   (delete, restore, reinstall, kill). Admins set the highest level anyone may pick.
 - **Per-user allowed servers**, including "All servers (includes new ones)" or a hand-picked list.
@@ -31,14 +34,43 @@ on the same screen. Per-client instructions are in [docs/clients.md](docs/client
 - **Confirmation for risky tools**: tools that change something need an explicit confirmation from the agent.
 - **Admin page**: kill switch, who may use it, limits, download domains and the addresses shown to users, plus usage
   overview and all connections.
-- Everything goes through the panel's own Client API, so panel permissions and the activity log still apply.
+- Everything goes through the panel's own Client API, so panel permissions and the activity log still apply. Entries
+  an agent causes are tagged **via MCP** in the panel's activity log.
+- A server that is suspended, installing, restoring a backup, being transferred or on a node in maintenance is not
+  changed by the agent; it is told why.
+- **E-mail notice** when a new agent connects to your account (needs the panel's mail to be configured).
+- Honors the panel's **two-factor** requirement: an account that must have 2FA cannot connect an agent without it.
+
+### Tools
+
+| Group | Tools |
+|---|---|
+| `servers` | `list_servers`, `server_details`, `server_status`, `server_activity`, `rename_server` |
+| `power` | `power` (start, stop, restart, kill; can wait until the state is reached) |
+| `console` | `read_console`, `send_command`, `wait_for_console` |
+| `startup` | `list_startup`, `set_startup_variable`, `set_docker_image` |
+| `files` | `list_files`, `read_file`, `search_files`, `inspect_archive`, `write_file`, `edit_file`, `create_folder`, `move`, `copy_file`, `compress`, `decompress`, `chmod`, `delete_files`, `file_download_link`, `upload_file_url` |
+| `mods` | `pull_url` |
+| `backups` | `list_backups`, `create_backup`, `backup_download_link`, `lock_backup`, `restore_backup`, `delete_backup` |
+| `databases` | `list_databases`, `create_database`, `rotate_database_password`, `delete_database` |
+| `schedules` | `list_schedules`, `create_schedule`, `update_schedule`, `run_schedule`, `delete_schedule`, `create_task`, `update_task`, `delete_task` |
+| `network` | `list_allocations`, `add_allocation`, `set_allocation_note`, `set_primary_allocation`, `remove_allocation` |
+| `users` | `list_permissions`, `list_subusers`, `create_subuser`, `update_subuser`, `remove_subuser` |
+| `reinstall` | `reinstall_server` |
+| `admin` | `admin_list_nodes`, `admin_list_eggs`, `admin_list_users`, `admin_list_all_servers`, `admin_server_info`, `admin_create_server`, `admin_update_build`, `admin_update_startup`, `admin_suspend_server`, `admin_unsuspend_server`, `admin_reinstall_server`, `admin_delete_server` |
+
+> **Administrator tools act on the whole panel, not on one server** (create and delete servers, change limits, suspend,
+> list every user). They are hidden and refused unless **all three** hold: the admin setting `allow_admin_tools` is on
+> (default **off**), the user is a root administrator, and that user switched on the `admin` group on their own AI Agent
+> screen. They use the user's own key through the Application API, and deleting a server needs its exact name. Turn
+> them on only if you want an agent to administer the panel.
 - English and Brazilian Portuguese (follows the panel language).
 
 ## Requirements
 
 - Pterodactyl panel **2.0.0-beta.2 or newer** (tested on 2.0.0-beta.4), PHP 8.3+.
 - The panel must be reachable over HTTPS at its `APP_URL`.
-- A reverse-proxy tweak is recommended, see below.
+- No reverse-proxy changes are needed: the extension serves its own OAuth discovery documents (see below).
 
 ## Install
 
@@ -56,12 +88,15 @@ If you run the panel in Docker, keep `/app/extensions` and `/app/public/assets/e
 extension disappears when the container is recreated (the panel's example Compose file already does this). Users must
 reload the panel after the install.
 
-### Reverse proxy step (recommended)
+### Reverse proxy step (optional)
 
-Strict MCP clients ask for their OAuth discovery documents at the **site root** (`/.well-known/...`). A panel
-extension cannot serve those paths, so add three small rewrites to your proxy. Clients that follow the
-`WWW-Authenticate` header work without them, but some do not. Snippets for nginx, Traefik, Caddy and Apache, and a
-`curl` check, are in [docs/reverse-proxy.md](docs/reverse-proxy.md).
+Strict MCP clients ask for their OAuth discovery documents at the **site root** (`/.well-known/oauth-protected-resource/mcp`,
+`/.well-known/oauth-authorization-server/mcp`, `/.well-known/openid-configuration/mcp` and the same two without `/mcp`).
+The extension registers those routes itself, ahead of the panel's catch-all, so **no proxy rewrite is needed**
+(verified on 2.0.0-beta.4, with and without `php artisan route:cache`). Check with
+`curl -s https://panel.example.com/.well-known/oauth-authorization-server/mcp`. If that returns HTML or a 404 (a proxy or
+web server answering `/.well-known/` itself, for example a static directory), use the rewrite snippets for nginx, Traefik, Caddy
+and Apache in [docs/reverse-proxy.md](docs/reverse-proxy.md) as a fallback.
 
 ### First configuration
 
@@ -94,11 +129,14 @@ Admin → MCP. Defaults in the second column.
 | `internal_api_url` | empty (= `APP_URL`) | Base URL for the extension's own calls to the panel API, e.g. `http://127.0.0.1`. |
 | `internal_api_host` | empty (= host of `APP_URL`) | `Host` header for those calls when `internal_api_url` is an IP. |
 | `audit_retention_days` | 180 | Audit rows older than this are deleted. |
+| `allow_admin_tools` | off | Lets root administrators use the 12 `admin` tools (they must also switch the group on). Off hides them from everyone. |
+| `notify_on_connect` | on | E-mail the user when a new agent connects. Skipped silently when the panel's mail is not configured. |
 
 ## Security model
 
 - **OAuth 2.1 with PKCE (S256)**, dynamic client registration for public clients, exact redirect URI match, rotating
-  refresh tokens (reuse of an old one revokes the connection). Tokens are stored **hashed**.
+  refresh tokens (reuse of an old one revokes the connection; older access tokens die at each refresh). Tokens are
+  stored **hashed**. Issuer identification (RFC 9207) and strict resource indicators (RFC 8707) are enforced.
 - Approving a connection creates **one panel Client API key** for that user. It shows in **Account → API
   Credentials** (memo `MCP — <client>`) and disconnecting deletes it.
 - Approval works only from a signed-in browser session, never from an API key.
@@ -107,7 +145,10 @@ Admin → MCP. Defaults in the second column.
 - Destructive or changing tools need an explicit `confirm`; `kill`, delete, restore and reinstall need level `full`.
 - Text that comes from game servers (files, logs, console, activity) is marked as **untrusted** so agents do not obey
   instructions hidden in it.
-- No outbound calls except to the panel itself (loopback) and `HEAD` checks of allow-listed download hosts.
+- No outbound calls except to the panel itself (loopback), `HEAD` checks of allow-listed download hosts, and one
+  exception: `inspect_archive` downloads the archive once from the signed link the panel returns for that server's node
+  (no redirects, size-capped at 16 MB, kept in memory, never executed or written to disk).
+- Regular expressions, archives and paths coming from an agent are validated and bounded (length, size, time).
 - Requests with a foreign `Origin` header are rejected. Request bodies are limited to 1 MB.
 - The audit log records user, tool, server and result, never arguments or file contents.
 

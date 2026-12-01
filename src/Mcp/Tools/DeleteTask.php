@@ -15,6 +15,7 @@ class DeleteTask extends ScheduleTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $ctx->api->delete($this->schedulePath($ctx, $args) . '/tasks/' . $this->vInt($ctx, $args['task'] ?? null, 'task'));
 
         return $this->out($ctx, 'done');

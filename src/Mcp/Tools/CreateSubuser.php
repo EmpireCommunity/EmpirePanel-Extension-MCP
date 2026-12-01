@@ -15,6 +15,7 @@ class CreateSubuser extends UserTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $email = trim((string) ($args['email'] ?? ''));
         if (! preg_match('/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/', $email)) {
             throw $this->fail($ctx, 'email');

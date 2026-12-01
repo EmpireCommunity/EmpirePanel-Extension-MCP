@@ -14,6 +14,7 @@ class CreateFolder extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $dir = $this->vPath($ctx, $args['directory'] ?? null);
         $name = $this->vName($ctx, $args['name'] ?? null);
         $ctx->api->post($this->sv($ctx) . '/files/create-folder', [], ['root' => $dir, 'name' => $name]);

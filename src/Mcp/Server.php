@@ -75,7 +75,14 @@ class Server
     private function initialize(array $params, McpSession $session): array
     {
         $requested = $params['protocolVersion'] ?? null;
-        $instructions = Locale::t('mcp.instructions', ['server_name' => $this->settings->string('server_name')], $session->locale);
+        $instructions = Locale::t('mcp.instructions', [
+            'server_name' => $this->settings->string('server_name'),
+            'begin' => Locale::t('mcp.untrusted_begin', [], $session->locale),
+            'end' => Locale::t('mcp.untrusted_end', [], $session->locale),
+        ], $session->locale);
+        if ($session->policy->adminToolsAvailable() && $session->policy->allowsGroup(Settings::ADMIN_GROUP)) {
+            $instructions .= "\n\n".Locale::t('mcp.instructions_admin', [], $session->locale);
+        }
         $extra = trim($this->settings->string('extra_instructions'));
         if ($extra !== '') {
             $instructions .= "\n\n".$extra;
@@ -141,7 +148,7 @@ class Server
         // 5. run.
         try {
             $ctx = new ToolContext(
-                PanelClient::for($session->apiKey, $this->settings, $locale),
+                PanelClient::for($session->apiKey, $this->settings, $locale, $session->connectionId),
                 $policy,
                 $locale,
                 $serverId,

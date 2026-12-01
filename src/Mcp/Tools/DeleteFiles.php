@@ -15,6 +15,7 @@ class DeleteFiles extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $dir = $this->vPath($ctx, $args['directory'] ?? null);
         $items = $this->vNames($ctx, $args['items'] ?? null);
         $ctx->api->post($this->sv($ctx) . '/files/delete', [], ['root' => $dir, 'files' => $items]);

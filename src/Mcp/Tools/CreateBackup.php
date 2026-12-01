@@ -16,6 +16,7 @@ class CreateBackup extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $body = [];
         if (! empty($args['name'])) {
             $body['name'] = $this->vText($ctx, $args['name'], 191, 'name');

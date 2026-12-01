@@ -15,6 +15,7 @@ class UpdateSchedule extends ScheduleTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $path = $this->schedulePath($ctx, $args);
         $ctx->api->post($path, [], $this->scheduleBody($args, $ctx));
 

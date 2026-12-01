@@ -26,6 +26,11 @@ final class RedirectUris
         if (str_contains($uri, '#')) {
             return 'A redirect URI must not contain a fragment.';
         }
+        // A backslash is a path separator to browsers but part of the host to parse_url, which would let the consent
+        // screen show a host the browser never goes to. (Adapted from pandadevv/panel-mcp, MIT.)
+        if (str_contains($uri, '\\')) {
+            return 'A redirect URI must not contain a backslash.';
+        }
 
         $parts = parse_url($uri);
         if ($parts === false || ! isset($parts['scheme'])) {
@@ -39,7 +44,11 @@ final class RedirectUris
         $host = isset($parts['host']) ? strtolower($parts['host']) : '';
 
         if ($scheme === 'https') {
-            return $host === '' ? 'An https redirect URI must have a host.' : null;
+            // A plain ASCII host name (IDN hosts must be given in punycode), so the consent screen shows exactly
+            // where the browser will go. (Adapted from pandadevv/panel-mcp, MIT.)
+            return $host !== '' && filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false
+                ? null
+                : 'An https redirect URI must have a plain ASCII host name.';
         }
         if ($scheme === 'http') {
             return in_array($host, self::LOOPBACK_HOSTS, true)
@@ -99,6 +108,17 @@ final class RedirectUris
         }
 
         return ($parts['host'] ?? '') !== '' ? $parts['host'] : ($parts['scheme'] ?? '').'://';
+    }
+
+    /**
+     * An authorization response (success or error) sent back to the client. RFC 9207: every one carries `iss`,
+     * which the discovery document announces with authorization_response_iss_parameter_supported.
+     *
+     * @param array<string, string|null> $params
+     */
+    public static function response(string $uri, array $params): string
+    {
+        return self::withParams($uri, $params + ['iss' => OAuthConfig::issuer()]);
     }
 
     /** @param array<string, string|null> $params */

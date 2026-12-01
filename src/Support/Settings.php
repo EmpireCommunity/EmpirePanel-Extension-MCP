@@ -25,8 +25,11 @@ final class Settings
 
     public const array GROUPS = [
         'servers', 'power', 'console', 'startup', 'files', 'mods',
-        'backups', 'databases', 'schedules', 'network', 'users', 'reinstall',
+        'backups', 'databases', 'schedules', 'network', 'users', 'reinstall', 'admin',
     ];
+
+    /** Root-only tools (panel-wide administration). Opt-in per user and only for root administrators. */
+    public const string ADMIN_GROUP = 'admin';
 
     public const string DEFAULT_DOWNLOAD_DOMAINS = 'cdn.modrinth.com, edge.forgecdn.net, mediafilez.forgecdn.net, github.com, objects.githubusercontent.com, release-assets.githubusercontent.com, raw.githubusercontent.com, maven.neoforged.net, maven.minecraftforge.net, maven.fabricmc.net, meta.fabricmc.net';
 
@@ -81,6 +84,18 @@ final class Settings
     public function accessMode(): string
     {
         return $this->string('access_mode');
+    }
+
+    /** Admin switch for the root-only `admin` tool group (default off). */
+    public function allowAdminTools(): bool
+    {
+        return $this->bool('allow_admin_tools');
+    }
+
+    /** Whether the user is e-mailed when a new agent connects (default on). */
+    public function notifyOnConnect(): bool
+    {
+        return $this->bool('notify_on_connect');
     }
 
     public function maxLevel(): string
@@ -203,7 +218,7 @@ final class Settings
 
         $groups = array_key_exists('groups', $in) && is_array($in['groups'])
             ? array_values(array_intersect(self::GROUPS, $in['groups']))
-            : $this->enabledGroups();
+            : array_values(array_diff($this->enabledGroups(), [self::ADMIN_GROUP])); // admin tools are opt-in
 
         return [
             'enabled' => ! array_key_exists('enabled', $in) || (bool) $in['enabled'],
@@ -278,6 +293,14 @@ final class Settings
 
             Def::make('accept_api_keys', 'accept_api_keys', true, ['boolean'])
                 ->label('Accept API keys')->help('Also accept a raw client API key (ptlc_...) as Bearer token, for agents without OAuth.')
+                ->tab(self::TAB_SECURITY)->field('toggle')
+                ->normalizeUsing(static fn (mixed $v): bool => $v === null ? true : (bool) $v),
+            Def::make('allow_admin_tools', 'allow_admin_tools', false, ['boolean'])
+                ->label('Allow administrator tools')->help('Lets root administrators use the panel-wide admin tools (create or delete servers, nodes, ...) through MCP. Off by default; each admin must also turn the group on in their own settings.')
+                ->tab(self::TAB_SECURITY)->field('toggle')
+                ->normalizeUsing(static fn (mixed $v): bool => $v === null ? false : (bool) $v),
+            Def::make('notify_on_connect', 'notify_on_connect', true, ['boolean'])
+                ->label('E-mail on new connection')->help('E-mail the user when a new AI agent connects to their account. Skipped silently when the panel has no mail configured.')
                 ->tab(self::TAB_SECURITY)->field('toggle')
                 ->normalizeUsing(static fn (mixed $v): bool => $v === null ? true : (bool) $v),
             Def::make('access_token_ttl', 'access_token_ttl', 3600, ['required', 'integer', 'min:300', 'max:86400'])

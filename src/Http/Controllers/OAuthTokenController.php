@@ -7,6 +7,7 @@ namespace EmpireMcp\Http\Controllers;
 use EmpireMcp\OAuth\AccessGate;
 use EmpireMcp\OAuth\ClientRepository;
 use EmpireMcp\OAuth\ConnectionManager;
+use EmpireMcp\OAuth\ConnectionNotifier;
 use EmpireMcp\OAuth\OAuthConfig;
 use EmpireMcp\OAuth\OAuthException;
 use EmpireMcp\OAuth\PendingRequests;
@@ -41,6 +42,11 @@ final class OAuthTokenController extends Controller
                 throw new OAuthException('invalid_client', 'Unknown client_id. Register the client first.');
             }
 
+            // RFC 8707: one value naming this endpoint, or none. A repeated/array value is refused, not ignored.
+            if (! OAuthConfig::resourceValid($input['resource'] ?? null)) {
+                throw new OAuthException('invalid_target', 'The resource parameter must be '.OAuthConfig::issuer().'.');
+            }
+
             $tokens = match ($get('grant_type')) {
                 'authorization_code' => $this->authorizationCode($get, $client),
                 'refresh_token' => $this->refreshToken($get, $client),
@@ -70,10 +76,6 @@ final class OAuthTokenController extends Controller
         if (! Tokens::validPkceString($verifier)) {
             throw new OAuthException('invalid_request', 'A valid code_verifier is required.');
         }
-        $resource = $get('resource');
-        if ($resource !== '' && rtrim($resource, '/') !== OAuthConfig::issuer()) {
-            throw new OAuthException('invalid_target', 'The resource parameter must be '.OAuthConfig::issuer().'.');
-        }
 
         // The code is burned by the first attempt, whatever happens next.
         $redeemed = PendingRequests::redeemCode($code);
@@ -101,10 +103,16 @@ final class OAuthTokenController extends Controller
             throw new OAuthException('invalid_grant', 'This account may not use AI agent access.');
         }
 
-        $connectionId = ConnectionManager::findOrCreate($user, (string) $client->id, (string) $client->client_name);
+        [$connectionId, $created] = ConnectionManager::ensure($user, (string) $client->id, (string) $client->client_name);
         PendingRequests::markCodeConnection($code, $connectionId);
+        $tokens = TokenService::issue($connectionId);
 
-        return TokenService::issue($connectionId);
+        // A reconnect of a known agent is not news; a new one is. Never lets a mail problem fail the exchange.
+        if ($created) {
+            ConnectionNotifier::newConnection($user, (string) $client->client_name);
+        }
+
+        return $tokens;
     }
 
     /**

@@ -15,6 +15,7 @@ class SetStartupVariable extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $key = strtoupper(trim((string) ($args['variable'] ?? '')));
         if (! preg_match('/^[A-Z0-9_]{1,64}$/', $key)) {
             throw $this->fail($ctx, 'variable');

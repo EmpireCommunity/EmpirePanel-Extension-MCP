@@ -522,5 +522,117 @@ check('consent screen reports can_approve=false with the reason', $show['can_app
 $req = startAuthorize(registerClient('Agent 1', 'https://agent1.test/cb'), $challenge, 'https://agent1.test/cb');
 check('reconnecting an existing client works at the limit', isset(approve($admin, $req)['code']));
 
+// ---- wave 2: RFC 9207 iss, strict resource, registration hygiene, rotation, purge, notice -------------------------
+echo "wave 2\n";
+$wave = makeUser('wave', true);
+Illuminate\Support\Facades\Cache::flush(); // the panel's per-IP throttle on root routes is spent by now
+$iss = 'https://panel.test/mcp';
+$j = call('GET', '/mcp/.well-known/oauth-authorization-server')['json'];
+check('metadata advertises authorization_response_iss_parameter_supported', ($j['authorization_response_iss_parameter_supported'] ?? null) === true);
+check('protected resource metadata names the resource', ! empty(call('GET', '/mcp/.well-known/oauth-protected-resource')['json']['resource_name']));
+function queryOf(string $url): array
+{
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+
+    return $q;
+}
+$cw = registerClient('Wave Two', 'http://127.0.0.1:5555/callback');
+[$verifier, $challenge] = pkce();
+$authorizeUrl = fn (array $extra = []): string => '/mcp/oauth/authorize?'.http_build_query($extra + ['response_type' => 'code', 'client_id' => $cw, 'redirect_uri' => 'http://127.0.0.1:5555/callback', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'state' => 's1']);
+$loc = (string) call('GET', $authorizeUrl(['code_challenge_method' => 'plain']))['headers']->get('Location');
+check('iss value is exactly the issuer', (queryOf($loc)['iss'] ?? '') === $iss, $loc);
+$q = approve($wave, startAuthorize($cw, $challenge));
+check('iss on the approval redirect', ($q['iss'] ?? '') === $iss && isset($q['code']) && ($q['state'] ?? '') === 'st4te', $q);
+$d = (new OAuthRequestController)->deny(sessionRequest($wave, 'POST'), startAuthorize($cw, $challenge, state: 'dn2'))->getData(true);
+check('iss on the denial redirect', (queryOf($d['redirect_to'])['iss'] ?? '') === $iss && str_contains($d['redirect_to'], 'access_denied'), $d);
+
+// RFC 8707 resource: strict, arrays are refused, trailing slash tolerated
+$loc = (string) call('GET', $authorizeUrl(['resource' => ['https://panel.test/mcp', 'https://evil.test']]))['headers']->get('Location');
+check('repeated resource parameter -> invalid_target (not silently ignored)', (queryOf($loc)['error'] ?? '') === 'invalid_target', $loc);
+$loc = (string) call('GET', $authorizeUrl(['resource' => 'https://panel.test/mcp/']))['headers']->get('Location');
+check('resource with a trailing slash is accepted', str_contains($loc, '/account/mcp/authorize/'), $loc);
+$q = approve($wave, startAuthorize($cw, $challenge));
+$r = tokenCall(['grant_type' => 'authorization_code', 'code' => $q['code'], 'client_id' => $cw, 'redirect_uri' => 'http://127.0.0.1:5555/callback', 'code_verifier' => $verifier, 'resource' => ['https://panel.test/mcp', 'x']]);
+check('token endpoint refuses an array resource (invalid_target)', $r['status'] === 400 && $r['json']['error'] === 'invalid_target', $r);
+$r = tokenCall(['grant_type' => 'refresh_token', 'refresh_token' => 'emcp_rt_x', 'client_id' => $cw, 'resource' => 'https://evil.test/mcp']);
+check('token endpoint refuses a foreign resource on refresh too', $r['status'] === 400 && $r['json']['error'] === 'invalid_target', $r);
+
+// redirect URI hygiene
+foreach (['https://a.test\\@evil.test/cb' => false, 'https://exa mple.test/cb' => false, 'https://bücher.test/cb' => false, 'https://xn--bcher-kva.test/cb' => true,
+    'https://127.0.0.1/cb' => true, 'blob:https://a.test/x' => false, 'vbscript:x' => false, 'about:blank' => false, 'ws://a.test/cb' => false, 'ftp://a.test/cb' => false] as $uri => $ok) {
+    check('redirect URI '.($ok ? 'accepted' : 'rejected').': '.$uri, (RedirectUris::validate($uri) === null) === $ok, RedirectUris::validate($uri));
+}
+$many = array_map(fn ($i) => "https://a$i.test/cb", range(1, 11));
+RateLimiter::clear('empire-mcp:oauth:register:203.0.113.9');
+check('more than 10 redirect URIs refused', call('POST', '/mcp/oauth/register', ['redirect_uris' => $many])['json']['error'] === 'invalid_redirect_uri');
+check('exactly 10 redirect URIs accepted', call('POST', '/mcp/oauth/register', ['redirect_uris' => array_slice($many, 0, 10)])['status'] === 201);
+
+// client_name is reduced to letters, digits, space and . _ ( ) -
+RateLimiter::clear('empire-mcp:oauth:register:203.0.113.9');
+$r = call('POST', '/mcp/oauth/register', ['client_name' => "Claude <b>Desk</b>\u{202E}: visit https://evil.test (now)\n", 'redirect_uris' => ['https://names.test/cb']]);
+check('client_name keeps only a safe charset', $r['status'] === 201 && $r['json']['client_name'] === 'Claude bDeskb visit httpsevil.test (now)', $r['json']['client_name'] ?? $r);
+RateLimiter::clear('empire-mcp:oauth:register:203.0.113.9');
+$r = call('POST', '/mcp/oauth/register', ['client_name' => '<>:/', 'redirect_uris' => ['https://names2.test/cb']]);
+check('a client_name with nothing left falls back to "MCP client"', $r['status'] === 201 && $r['json']['client_name'] === 'MCP client', $r);
+RateLimiter::clear('empire-mcp:oauth:register:203.0.113.9');
+$r = call('POST', '/mcp/oauth/register', ['client_name' => 'Claude Código — Çã', 'redirect_uris' => ['https://names3.test/cb']]);
+check('accented letters survive', $r['status'] === 201 && str_starts_with($r['json']['client_name'], 'Claude Código'), $r['json']['client_name'] ?? $r);
+
+// purge: never-used clients go after 2 days, used or connected ones stay
+$clients = EmpireMcp\OAuth\ClientRepository::TABLE;
+$fresh = registerClient('Purge fresh', 'https://purge1.test/cb');
+$stale = registerClient('Purge stale', 'https://purge2.test/cb');
+$usedStale = registerClient('Purge used', 'https://purge3.test/cb');
+DB::table($clients)->whereIn('id', [$stale, $usedStale])->update(['created_at' => now()->subDays(3)]);
+DB::table($clients)->where('id', $usedStale)->update(['last_used_at' => now()->subDays(3)]);
+EmpireMcp\OAuth\Pruner::run();
+check('purge: a never-used client older than 2 days is deleted', DB::table($clients)->where('id', $stale)->doesntExist());
+check('purge: a fresh unused client and a recently used one stay', DB::table($clients)->where('id', $fresh)->exists() && DB::table($clients)->where('id', $usedStale)->exists());
+$again = registerClient('Purge fresh', 'https://purge1.test/cb');
+check('registering the same client again keeps the same id', $again === $fresh);
+
+// refresh rotation expires the previous access token at once
+$tr = fullFlow($wave, $cw);
+$rot = tokenCall(['grant_type' => 'refresh_token', 'refresh_token' => $tr['refresh_token'], 'client_id' => $cw]);
+check('after a refresh the previous access token stops working', $rot['status'] === 200 && TokenResolver::resolve($tr['access_token']) === null && TokenResolver::resolve($rot['json']['access_token']) !== null, $rot);
+
+// notice on a NEW connection (notify_on_connect), through the panel's notification system
+$coreSettings->update(['access_mode' => 'all']);
+Illuminate\Support\Facades\Notification::fake();
+// OAuthConfig reads admin settings through the panel's registry: register core's definition (backed by the in-memory store above).
+$app->make(Pterodactyl\Services\Extensions\ExtensionSettingsRegistry::class)->register('empire-mcp', $coreSettings->definition());
+check('notify_on_connect defaults to on', EmpireMcp\OAuth\OAuthConfig::notifyOnConnect() === true);
+$np = makeUser('notified', false);
+$cn = registerClient('Notice Agent', 'https://notice.test/cb');
+fullFlow($np, $cn, 'https://notice.test/cb');
+$sent = Illuminate\Support\Facades\Notification::sent($np, EmpireMcp\OAuth\AgentConnected::class);
+check('a new connection e-mails the user once', count($sent) === 1);
+$mail = $sent[0]->toMail();
+$text = $mail->subject.' '.$mail->greeting.' '.implode(' ', $mail->introLines).' '.$mail->actionText.' '.$mail->actionUrl;
+check('the e-mail names the agent and links to the account page', str_contains($text, 'Notice Agent') && $mail->actionUrl === 'https://panel.test/account/mcp', $text);
+check('the e-mail holds no tokens or keys', ! preg_match('/emcp_|ptlc_|code=|Bearer/', $text), $text);
+fullFlow($np, $cn, 'https://notice.test/cb');
+check('a reconnect of the same agent does not e-mail again', count(Illuminate\Support\Facades\Notification::sent($np, EmpireMcp\OAuth\AgentConnected::class)) === 1);
+$mem->data['notify_on_connect'] = false;
+fullFlow($np, registerClient('Quiet Agent', 'https://quiet.test/cb'), 'https://quiet.test/cb');
+check('notify_on_connect=false sends nothing', count(Illuminate\Support\Facades\Notification::sent($np, EmpireMcp\OAuth\AgentConnected::class)) === 1);
+unset($mem->data['notify_on_connect']);
+// a mail system that explodes must not break the token exchange
+$app->instance(Illuminate\Notifications\ChannelManager::class, new class implements Illuminate\Contracts\Notifications\Dispatcher
+{
+    public function send($notifiables, $notification): void
+    {
+        throw new RuntimeException('smtp down');
+    }
+
+    public function sendNow($notifiables, $notification, ?array $channels = null): void
+    {
+        throw new RuntimeException('smtp down');
+    }
+});
+$boom = fullFlow($np, registerClient('Boom Agent', 'https://boom.test/cb'), 'https://boom.test/cb');
+check('a failing mail system never fails the token exchange', isset($boom['access_token']) && TokenResolver::resolve($boom['access_token']) !== null, $boom);
+$coreSettings->update(['access_mode' => 'admins']);
+
 echo "\n$pass passed, $fail failed\n";
 exit($fail > 0 ? 1 : 0);

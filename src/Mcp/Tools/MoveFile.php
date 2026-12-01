@@ -15,6 +15,7 @@ class MoveFile extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $from = $this->vFile($ctx, $args['from'] ?? null);
         $to = $this->vFile($ctx, $args['to'] ?? null);
         if ($from === '/' || $to === '/') {

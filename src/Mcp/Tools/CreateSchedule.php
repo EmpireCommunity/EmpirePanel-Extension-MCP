@@ -15,6 +15,7 @@ class CreateSchedule extends ScheduleTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $r = $ctx->api->post($this->sv($ctx) . '/schedules', [], $this->scheduleBody($args, $ctx));
 
         return $this->out($ctx, 'done', ['id' => $r['attributes']['id'] ?? '-']);

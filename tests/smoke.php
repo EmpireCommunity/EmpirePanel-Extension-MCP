@@ -352,6 +352,16 @@ same('client for(): internal url + host', 'panel.test', $r = (function () use ($
 
     return $ref->getValue($c);
 })());
+config(['app.key' => 'base64:dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC0xMjM=']);
+$tagged = (new PanelClient('ptlc_TESTKEY', 'http://127.0.0.1:8099', null, 'en', 30, 'client', 42))->get('servers/abcd1234');
+same('loopback carries X-Empire-Mcp: 1', '1', $tagged['mcp'] ?? null);
+same('loopback carries the connection id', '42', $tagged['mcp_conn'] ?? null);
+same('loopback carries a signature bound to key+connection', \EmpireMcp\Support\ActivityTag::sign('ptlc_TESTKEY', 42), $tagged['mcp_sig'] ?? null);
+$appApi = $api->asApplication();
+same('application client path', '/api/application/servers/5', $appApi->get('servers/5')['path'] ?? null);
+throws('application client path ..', fn () => $appApi->get('servers/../x'), 'outside');
+throws('application client path absolute url', fn () => $appApi->get('http://evil.test/x'), 'outside');
+same('withLocale keeps the application area', '/api/application/x', $appApi->withLocale('pt_BR')->get('x')['path'] ?? null);
 $ctxServer = null;
 proc_terminate($proc);
 
@@ -772,7 +782,9 @@ same('state allowed', true, $state['allowed']);
 same('state servers (owner + subuser)', [['identifier' => 'eeee0000', 'name' => 'Factorio', 'owner' => false], ['identifier' => 'abcd1234', 'name' => 'Minecraft', 'owner' => true]], $state['servers']);
 same('state mcp_url', 'https://panel.test/mcp', $state['mcp_url']);
 check('state prompt (en)', str_contains($state['prompt'], '"mypanel" at https://panel.test/mcp'));
-same('state admin block', ['max_level', 'enabled_groups', 'server_name', 'accept_api_keys'], array_keys($state['admin']));
+same('state admin block', ['max_level', 'enabled_groups', 'server_name', 'accept_api_keys', 'allow_admin_tools'], array_keys($state['admin']));
+same('state is_root_admin (user)', false, $state['is_root_admin']);
+same('state is_root_admin (root)', true, json_decode($prefs->state(asUser($admin))->getContent(), true)['is_root_admin']);
 same('state prefs keys', ['enabled', 'all_servers', 'servers', 'level', 'groups'], array_keys($state['prefs']));
 $statePt = json_decode($prefs->state(asUser($admin))->getContent(), true);
 check('state prompt (pt_BR)', str_starts_with($statePt['prompt'], 'Adicione um servidor MCP'));
@@ -790,7 +802,7 @@ check('audit endpoint newest first', $rows[0]['id'] > $rows[count($rows) - 1]['i
 $cfg = new EmpireMcp\Http\Controllers\AdminConfigController($settings);
 $out = json_decode($cfg->show()->getContent(), true);
 same('config groups', Settings::GROUPS, $out['groups']);
-same('config settings count', 20, count($out['settings']));
+same('config settings count', 22, count($out['settings']));
 $req = Request::create('/c', 'PUT', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode(['settings' => ['rate_limit_per_minute' => 77]]));
 $out = json_decode($cfg->update($req)->getContent(), true);
 same('config update nested', 77, $out['settings']['rate_limit_per_minute']);
@@ -808,11 +820,12 @@ check('overview per_user', $ov['per_user'] !== [] && isset($ov['per_user'][0]['u
 if (glob(dirname(__DIR__).'/src/Mcp/Tools/*.php')) {
     $real = new ToolRegistry;
     $all = $real->all();
-    same('real tools: 52 discovered', 52, count($all));
+    check('real tools: at least the 52 user tools discovered', count($all) >= 52);
     $adminPolicy = new Policy($admin, $settings, 'pt_BR');
     $settings->savePrefs($admin, ['level' => 'full', 'groups' => Settings::GROUPS, 'enabled' => true]);
     $defs = $real->definitionsFor(new Policy($admin, $settings, 'en'));
-    same('real tools: all 52 visible at full level', 52, count($defs));
+    $nonRoot = count(array_filter($all, static fn (Tool $t): bool => ! $t->rootOnly()));
+    same('real tools: every non-root tool visible at full level (root-only hidden by default)', $nonRoot, count($defs));
     $badDefs = [];
     foreach ($defs as $d) {
         $s = $d['inputSchema'];
@@ -835,6 +848,7 @@ if (glob(dirname(__DIR__).'/src/Mcp/Tools/*.php')) {
     $groups = array_count_values(array_map(static fn (Tool $t): string => $t->group(), $all));
     same('real tools: groups known', [], array_diff(array_keys($groups), Settings::GROUPS));
     same('real tools: every group has a tool', [], array_diff(Settings::GROUPS, array_keys($groups)));
+    same('real tools: admin group tools are all root-only', [], array_keys(array_filter($all, static fn (Tool $t): bool => $t->group() === 'admin' && ! $t->rootOnly())));
     $summaryMissing = [];
     foreach ($all as $t) {
         if ($t->mutates() && $real->confirmSummary($t, [], 'en') === $t->name()) {
@@ -847,7 +861,7 @@ if (glob(dirname(__DIR__).'/src/Mcp/Tools/*.php')) {
 // ------------------------------------------------------------------ definitions and translations
 
 $settings->update(['enabled' => true, 'server_name' => 'pterodactyl']);
-same('definition schema size (SPEC 4.1 lists 20 keys)', 20, count($settings->definition()->schema()));
+same('definition schema size (SPEC 4.1 keys + allow_admin_tools + notify_on_connect)', 22, count($settings->definition()->schema()));
 same('only enabled + server_name reach the frontend', ['enabled' => true, 'server_name' => 'pterodactyl'], $settings->definition()->frontendConfig());
 check('no secret fields', array_filter($settings->definition()->schema(), static fn (array $f): bool => $f['field'] === 'password') === []);
 
@@ -874,6 +888,8 @@ foreach ($en as $key => $text) {
     }
 }
 same('errors.php: same :placeholders in en and pt_BR', [], $bad);
+
+require __DIR__.'/smoke-wave2.php';
 
 // ------------------------------------------------------------------ result
 

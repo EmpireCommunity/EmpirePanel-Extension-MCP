@@ -12,14 +12,38 @@ All notable changes to this project are documented here. The format follows
   2025-03-26.
 - OAuth 2.1 with PKCE: protected-resource and authorization-server metadata, dynamic client registration, authorize
   with consent screen, token (rotating refresh tokens), revoke. One panel Client API key per connection.
-- 52 tools in 12 groups (servers, power, console, startup, files, mods, backups, databases, schedules, network,
-  users, reinstall) at levels `read`, `standard` and `full`, with confirmation for mutating tools.
+- **Discovery served by the extension itself**: `/.well-known/oauth-protected-resource[/mcp]`,
+  `/.well-known/oauth-authorization-server[/mcp]` and `/.well-known/openid-configuration/mcp` are plain routes added
+  from the provider (they win over the panel's SPA catch-all and survive `route:cache`). The reverse-proxy step is now
+  optional (fallback only).
+- OAuth hardening: RFC 9207 `iss` on every authorization response and in the metadata, strict RFC 8707 `resource`
+  (`invalid_target`), backslash and non-ASCII-host redirect URIs refused, `client_name` charset, never-used clients
+  purged after 2 days, refresh rotation kills older access tokens.
+- 57 user tools in 12 groups (servers, power, console, startup, files, mods, backups, databases, schedules, network,
+  users, reinstall) at levels `read`, `standard` and `full`, with confirmation for mutating tools. New in this
+  release: `wait_for_console`, `edit_file`, `search_files`, `inspect_archive` (`.jar`/`.zip`/`.mrpack`/`.litemod`: mod and plugin
+  metadata, `.class` outline, 16 MB cap) and `upload_file_url`; `read_console` filters, `power` and `send_command` can wait,
+  `read_file` pages, greps and reads `.gz`, `read_file`/`write_file`/`edit_file` use a sha256 to refuse stale writes.
+- 12 **administrator tools** (group `admin`: list nodes, eggs, users and all servers; server info; create, update build,
+  update startup, suspend, unsuspend, reinstall, delete) on the Application API with the root admin's own key. Off by
+  default: admin setting `allow_admin_tools`, root administrators only, opt-in per user; deleting needs the exact server name.
+- Mutating tools refuse servers that are suspended, installing, restoring a backup, being transferred or on a node
+  under maintenance (`ensureServerReady`).
+- Panel activity-log entries created by an agent are tagged `via: mcp` (signed loopback headers, forgery-proof without `APP_KEY`).
+- The panel's two-factor requirement is honored (`/mcp` and OAuth grants refuse an account that needs 2FA and has none).
+- New admin settings: `allow_admin_tools` (off) and `notify_on_connect` (on, e-mails the user when a new agent connects).
+  22 settings in total.
+- `GET /state` also returns `tools` (what the user can use now, localized), `is_root_admin` and `admin.allow_admin_tools`.
 - Per-user preferences: enable, allowed servers (including "all servers, includes new ones"), level, tool groups.
-- Account screen: copy-prompt, per-client instructions, connected agents with disconnect, recent agent actions.
-- Admin screen: kill switch, access mode, limits, download domains, addresses shown to users, usage overview,
-  all connections.
+- Account screen: copy-prompt, per-client instructions, tools by group, connected agents with disconnect, recent agent
+  actions. Admin screen: kill switch, access mode, limits, download domains, addresses shown to users, admin-tools
+  switch with a warning, usage overview, all connections.
 - Audit log of tool calls (no arguments or file contents) with retention.
 - English and Brazilian Portuguese translations.
-- Documentation: README (en, pt-BR), reverse-proxy guide, client setup guide, security policy.
+- Documentation: README (en, pt-BR), technical spec, reverse-proxy guide (optional), client setup guide, security policy,
+  third-party notices (two MIT extensions studied; borrowings credited).
+- Tests that run in the panel image (core, user tools, admin tools, OAuth flow, discovery with and without route cache,
+  translations, panel boot) and a script that checks every `Pterodactyl\...` class the code uses against a panel checkout
+  (also a scheduled upstream workflow).
 
 [0.1.0]: https://github.com/EmpireCommunity/EmpirePanel-Extension-MCP/releases

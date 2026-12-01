@@ -35,6 +35,9 @@ echo json_encode([
     'auth' => $_SERVER['HTTP_AUTHORIZATION'] ?? null,
     'accept' => $_SERVER['HTTP_ACCEPT'] ?? null,
     'host' => $_SERVER['HTTP_HOST'] ?? null,
+    'mcp' => $_SERVER['HTTP_X_EMPIRE_MCP'] ?? null,
+    'mcp_conn' => $_SERVER['HTTP_X_EMPIRE_MCP_CONNECTION'] ?? null,
+    'mcp_sig' => $_SERVER['HTTP_X_EMPIRE_MCP_SIGNATURE'] ?? null,
     'content_type' => $_SERVER['CONTENT_TYPE'] ?? null,
     'body' => file_get_contents('php://input'),
 ]);

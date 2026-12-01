@@ -15,6 +15,7 @@ class Decompress extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $file = $this->vFile($ctx, $args['file'] ?? null);
         if (! preg_match('/\.(zip|tar|tar\.gz|tgz|tar\.bz2|tar\.xz|gz|rar|7z)$/i', $file)) {
             throw $this->fail($ctx, 'not_archive');

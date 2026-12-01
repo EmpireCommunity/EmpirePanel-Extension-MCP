@@ -15,6 +15,7 @@ class SetPrimaryAllocation extends BaseTool
 
     public function handle(array $args, ToolContext $ctx): string
     {
+        $ctx->ensureServerReady();
         $id = $this->vInt($ctx, $args['allocation'] ?? null, 'allocation');
         $ctx->api->post($this->sv($ctx) . '/network/allocations/' . $id . '/primary');
 

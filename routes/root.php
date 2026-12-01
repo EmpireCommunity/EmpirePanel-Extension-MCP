@@ -18,9 +18,9 @@ Route::match(['GET', 'DELETE'], '/', [\EmpireMcp\Http\Controllers\McpController:
 // Discovery and the machine endpoints are public and carry CORS headers for browser based clients. The POST
 // endpoints are called by non-browser clients that have no session or CSRF token, hence the exemption.
 Route::middleware(\EmpireMcp\Http\Middleware\OAuthCors::class)->group(function (): void {
-    Route::get('/.well-known/oauth-protected-resource', [\EmpireMcp\Http\Controllers\OAuthMetadataController::class, 'protectedResource'])->name('oauth.protected-resource');
-    Route::get('/.well-known/oauth-authorization-server', [\EmpireMcp\Http\Controllers\OAuthMetadataController::class, 'authorizationServer'])->name('oauth.metadata');
-    Route::get('/.well-known/openid-configuration', [\EmpireMcp\Http\Controllers\OAuthMetadataController::class, 'authorizationServer'])->name('oauth.openid');
+    Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-protected-resource', [\EmpireMcp\Http\Controllers\OAuthMetadataController::class, 'protectedResource'])->name('oauth.protected-resource');
+    Route::match(['GET', 'OPTIONS'], '/.well-known/oauth-authorization-server', [\EmpireMcp\Http\Controllers\OAuthMetadataController::class, 'authorizationServer'])->name('oauth.metadata');
+    Route::match(['GET', 'OPTIONS'], '/.well-known/openid-configuration', [\EmpireMcp\Http\Controllers\OAuthMetadataController::class, 'authorizationServer'])->name('oauth.openid');
 
     Route::match(['POST', 'OPTIONS'], '/oauth/register', [\EmpireMcp\Http\Controllers\OAuthRegistrationController::class, 'store'])
         ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class)->name('oauth.register');

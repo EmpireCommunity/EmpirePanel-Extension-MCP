@@ -17,6 +17,7 @@ export const GROUPS = [
     'network',
     'users',
     'reinstall',
+    'admin',
 ] as const;
 export type Group = (typeof GROUPS)[number];
 
@@ -42,15 +43,36 @@ export interface Effective {
     groups: string[];
 }
 
+/** One tool the user can see right now (after admin and user policy); `description` is already localized. */
+export interface ToolInfo {
+    name: string;
+    group: string;
+    level: Level;
+    mutates: boolean;
+    root_only: boolean;
+    description: string;
+}
+
 export interface McpState {
     allowed: boolean;
     reason?: string | null;
-    admin: { max_level: Level; enabled_groups: string[]; server_name: string; accept_api_keys: boolean };
+    admin: {
+        max_level: Level;
+        enabled_groups: string[];
+        server_name: string;
+        accept_api_keys: boolean;
+        /** True only for a root administrator while the admin setting `allow_admin_tools` is on. */
+        allow_admin_tools: boolean;
+    };
     prefs: Prefs;
     effective: Effective;
     servers: StateServer[];
     mcp_url: string;
     prompt: string;
+    /** The tools this user can use right now; always sent by the backend (optional only so old fixtures still type). */
+    tools?: ToolInfo[];
+    /** True when the viewer is a root admin (the "admin" group is shown to nobody else); always sent. */
+    is_root_admin?: boolean;
 }
 
 export interface Connection {
@@ -98,6 +120,8 @@ export interface AdminConfig {
     max_level: Level;
     enabled_groups: string[];
     accept_api_keys: boolean;
+    allow_admin_tools: boolean;
+    notify_on_connect: boolean;
     access_token_ttl: number;
     refresh_token_ttl_days: number;
     max_connections_per_user: number;

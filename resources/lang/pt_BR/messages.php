@@ -39,6 +39,11 @@ return [
         'network' => 'Portas de rede',
         'users' => 'Outros usuários do servidor',
         'reinstall' => 'Reinstalar o servidor',
+        'admin' => 'Administração do painel (só administradores)',
+    ],
+
+    'groups_hint' => [
+        'admin' => 'Permite que o agente de um administrador crie, suspenda e apague servidores em todo o painel. Fica desligado, a menos que o dono do painel permita.',
     ],
 
     'account' => [
@@ -82,6 +87,10 @@ return [
                 'name' => 'VS Code',
                 'help' => 'Abra a Paleta de Comandos, execute "MCP: Open User Configuration" e adicione isto. Depois o VS Code abre o navegador para entrar.',
             ],
+            'gemini' => [
+                'name' => 'Gemini CLI',
+                'help' => 'Rode este comando em um terminal e, dentro do Gemini CLI, digite /mcp auth seguido do nome do servidor. Uma janela do navegador abre para você aprovar o acesso.',
+            ],
             'codex' => [
                 'name' => 'Codex',
                 'help' => 'Execute este comando e depois o comando de login abaixo, para o navegador abrir.',
@@ -112,6 +121,19 @@ return [
             'discard' => 'Desfazer alterações',
         ],
 
+        'tools' => [
+            'title' => 'Ferramentas disponíveis',
+            'intro' => 'Estas são as ações que seu agente pode usar agora, de acordo com as suas configurações e os limites do administrador.',
+            'show' => 'Mostrar :count ferramentas',
+            'hide' => 'Ocultar ferramentas',
+            'empty' => 'Nenhuma ferramenta está disponível com as suas configurações atuais.',
+            'level_read' => 'Somente leitura',
+            'level_standard' => 'Padrão',
+            'level_full' => 'Completo',
+            'asks_confirm' => 'Pede a sua confirmação',
+            'root_only' => 'Só administradores',
+        ],
+
         'connections' => [
             'title' => 'Agentes conectados',
             'empty' => 'Nenhum agente conectado ainda.',
@@ -140,6 +162,7 @@ return [
         'kind_web' => 'Um site. Confira se você reconhece este endereço.',
         'kind_loopback' => 'Um aplicativo rodando neste computador.',
         'kind_app' => 'Um aplicativo instalado no seu dispositivo.',
+        'web_warning' => 'Este é um site (:host), e não um aplicativo no seu computador. Quem controla esse site recebe acesso aos seus servidores. Só continue se confiar nele.',
         'name_warning' => 'O nome acima é escolhido pelo próprio aplicativo e não é verificado. Confie no endereço, não no nome.',
         'reconnect' => 'Este aplicativo já está conectado. Permitir continua usando essa conexão (nenhuma chave nova é criada).',
         'cannot_approve' => 'Este pedido não pode ser aprovado agora.',
@@ -179,12 +202,17 @@ return [
             'max_level' => 'Nível mais alto que um usuário pode escolher',
             'enabled_groups' => 'Grupos de ferramentas disponíveis',
             'enabled_groups_hint' => 'Os usuários só podem ligar o que estiver ativado aqui.',
+            'allow_admin_tools' => 'Permitir ferramentas de administrador',
+            'allow_admin_tools_hint' => 'Deixa os agentes dos administradores root usarem as ferramentas "admin". Também exige o grupo "admin" acima.',
+            'allow_admin_tools_warning' => 'Atenção: com isto ligado, um agente conectado como administrador root pode criar, suspender e apagar servidores de todo o painel. Ligue só se aceitar esse risco.',
         ],
 
         'security' => [
             'title' => 'Segurança e limites',
             'accept_api_keys' => 'Aceitar também chaves de API',
             'accept_api_keys_hint' => 'Permite que aplicativos sem login pelo navegador usem uma chave de API pessoal (ptlc_).',
+            'notify_on_connect' => 'Avisar o usuário por e-mail quando um novo agente se conectar',
+            'notify_on_connect_hint' => 'Enviado pelas configurações de e-mail do painel. Ignorado sem erro se o e-mail não estiver configurado.',
             'access_token_ttl' => 'Duração do token de acesso (segundos)',
             'access_token_ttl_hint' => 'Entre 300 e 86400.',
             'refresh_token_ttl_days' => 'Manter conectado por (dias)',

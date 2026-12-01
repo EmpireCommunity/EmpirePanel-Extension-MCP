@@ -10,7 +10,7 @@ use EmpireMcp\Support\Settings;
 use Throwable;
 
 /**
- * Discovers the tool classes in src/Mcp/Tools/ and builds their MCP definitions (SPEC §6.1, §6.3).
+ * Discovers the tool classes in src/Mcp/Tools/ (sub-folders included) and builds their MCP definitions (SPEC §6.1, §6.3).
  *
  * Every non-abstract subclass of Tool found as `src/Mcp/Tools/<Name>.php` (class `EmpireMcp\Mcp\Tools\<Name>`)
  * is instantiated through the container, so tool constructors may type-hint services.
@@ -69,6 +69,13 @@ class ToolRegistry
                 $required[] = 'server';
             }
             foreach ($tool->properties() as $key => $schema) {
+                // A parameter without a description picks up `<langKey>.params.<param>` when that string exists.
+                if (is_array($schema) && ! isset($schema['description'])) {
+                    $param = $this->translated($tool->langKey().'.params.'.$key, [], $locale);
+                    if ($param !== null) {
+                        $schema['description'] = $param;
+                    }
+                }
                 $properties[$key] = $schema;
             }
             foreach ($tool->required() as $key) {
@@ -90,7 +97,7 @@ class ToolRegistry
                 $schema['required'] = $required;
             }
 
-            $description = $this->translated('tools.'.$tool->name().'.description', [], $locale) ?? $tool->name();
+            $description = $this->description($tool, $locale);
             if ($tool->mutates()) {
                 $description .= ' '.Locale::t('mcp.mutating_note', [], $locale);
             }
@@ -104,6 +111,26 @@ class ToolRegistry
                     : ['readOnlyHint' => $tool->level() === 'read'],
             ];
         });
+    }
+
+    /** The localized description (`<langKey>.description`), or the tool name when there is none. */
+    public function description(Tool $tool, string $locale): string
+    {
+        return $this->withLocale($locale, fn (): string => $this->translated($tool->langKey().'.description', [], $locale) ?? $tool->name());
+    }
+
+    /**
+     * The tools this user can see right now (policy: switches, group, level, root-only), in registry order.
+     *
+     * @return list<Tool>
+     */
+    public function visibleFor(Policy $policy): array
+    {
+        if ($policy->denial() !== null) {
+            return [];
+        }
+
+        return array_values(array_filter($this->all(), static fn (Tool $tool): bool => $policy->toolDenial($tool) === null));
     }
 
     /**
@@ -127,7 +154,7 @@ class ToolRegistry
             $replace[$key] = mb_substr((string) $value, 0, 200);
         }
 
-        return $this->translated('tools.'.$tool->name().'.confirm', $replace, $locale) ?? $tool->name();
+        return $this->translated($tool->langKey().'.confirm', $replace, $locale) ?? $tool->name();
     }
 
     /** Run a closure with the app translator set to a locale, so tools may call plain `trans()`. */
@@ -158,8 +185,21 @@ class ToolRegistry
         $dir = $this->directory ?? __DIR__.'/Tools';
         $tools = [];
 
-        foreach (glob(rtrim($dir, '/\\').'/*.php') ?: [] as $file) {
-            $class = 'EmpireMcp\\Mcp\\Tools\\'.basename($file, '.php');
+        $base = rtrim(str_replace('\\', '/', $dir), '/');
+        $files = [];
+        if (is_dir($base)) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                if ($file->isFile() && $file->getExtension() === 'php') {
+                    $files[] = str_replace('\\', '/', $file->getPathname());
+                }
+            }
+        }
+        sort($files);
+
+        foreach ($files as $file) {
+            // Tools may live in sub-folders (src/Mcp/Tools/Admin/Foo.php = EmpireMcp\Mcp\Tools\Admin\Foo).
+            $relative = substr($file, strlen($base) + 1, -4);
+            $class = 'EmpireMcp\\Mcp\\Tools\\'.str_replace('/', '\\', $relative);
             try {
                 if (! class_exists($class) || ! is_subclass_of($class, Tool::class)) {
                     continue;

@@ -5,6 +5,7 @@ import AuditCard from '../components/AuditCard';
 import ConnectCard from '../components/ConnectCard';
 import ConnectionsCard from '../components/ConnectionsCard';
 import PermsCard from '../components/PermsCard';
+import ToolsCard from '../components/ToolsCard';
 
 export default function AccountScreen() {
     const { t } = useExtensionTranslation('messages');
@@ -24,6 +25,7 @@ export default function AccountScreen() {
                     <>
                         <ConnectCard state={state.data} />
                         <PermsCard state={state.data} />
+                        <ToolsCard state={state.data} />
                         <ConnectionsCard />
                         <AuditCard />
                     </>
