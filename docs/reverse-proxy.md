@@ -1,0 +1,110 @@
+# Reverse proxy setup
+
+EmpirePanel MCP serves its OAuth discovery documents under `/mcp/.well-known/...`. Strict MCP clients (following RFC
+9728 / RFC 8414 path rules for a server at `/mcp`) request them at the **site root** instead:
+
+| Client requests | Must be answered by |
+|---|---|
+| `/.well-known/oauth-protected-resource/mcp` | `/mcp/.well-known/oauth-protected-resource` |
+| `/.well-known/oauth-authorization-server/mcp` | `/mcp/.well-known/oauth-authorization-server` |
+| `/.well-known/openid-configuration/mcp` | `/mcp/.well-known/openid-configuration` |
+| *(optional, legacy)* `/.well-known/oauth-protected-resource` | `/mcp/.well-known/oauth-protected-resource` |
+| *(optional, legacy)* `/.well-known/oauth-authorization-server` | `/mcp/.well-known/oauth-authorization-server` |
+
+A panel extension cannot claim these root paths, and the panel's catch-all route answers them with the HTML app and
+HTTP 200, which confuses clients. So the proxy must **rewrite** them (an internal rewrite, not a redirect).
+
+Clients that read the `resource_metadata` URL from the `WWW-Authenticate` header of the 401 response work without
+these rewrites. Several clients do not, so the rewrites are recommended. Replace `panel.example.com` with your host.
+
+## nginx
+
+Add inside the panel's `server { ... }` block, before the `location /` that sends requests to PHP. Use the same
+`fastcgi_*` handling your `location /` uses; the simplest form is an internal rewrite:
+
+```nginx
+location = /.well-known/oauth-protected-resource/mcp   { rewrite ^ /mcp/.well-known/oauth-protected-resource last; }
+location = /.well-known/oauth-authorization-server/mcp { rewrite ^ /mcp/.well-known/oauth-authorization-server last; }
+location = /.well-known/openid-configuration/mcp       { rewrite ^ /mcp/.well-known/openid-configuration last; }
+# optional, legacy clients
+location = /.well-known/oauth-protected-resource       { rewrite ^ /mcp/.well-known/oauth-protected-resource last; }
+location = /.well-known/oauth-authorization-server     { rewrite ^ /mcp/.well-known/oauth-authorization-server last; }
+```
+
+`last` restarts location matching with the new path, so it reaches the panel's normal `location /` (PHP) handling.
+Reload with `nginx -t && systemctl reload nginx`. If another `location` already handles `/.well-known/` (for example
+for Let's Encrypt), the `=` exact matches above take priority over prefix matches.
+
+## Traefik v3 (Docker labels)
+
+Add a second router on the same host with a higher priority, a `replacepathregex` middleware and the **same service**
+as the panel. Example labels on the panel container (adjust the router name `panel`, entrypoint and TLS to match your
+existing labels; the service name must be the one your existing router uses):
+
+```yaml
+labels:
+  - traefik.http.routers.panel-wellknown.rule=Host(`panel.example.com`) && PathRegexp(`^/\.well-known/(oauth-protected-resource|oauth-authorization-server|openid-configuration)(/mcp)?$`)
+  - traefik.http.routers.panel-wellknown.priority=1000
+  - traefik.http.routers.panel-wellknown.entrypoints=websecure
+  - traefik.http.routers.panel-wellknown.tls=true
+  - traefik.http.routers.panel-wellknown.service=panel
+  - traefik.http.routers.panel-wellknown.middlewares=panel-mcp-wellknown
+  - traefik.http.middlewares.panel-mcp-wellknown.replacepathregex.regex=^/\.well-known/(oauth-protected-resource|oauth-authorization-server|openid-configuration)(/mcp)?$
+  - traefik.http.middlewares.panel-mcp-wellknown.replacepathregex.replacement=/mcp/.well-known/$$1
+```
+
+Notes: in Docker Compose labels `$$` is a literal `$`. `service=panel` must match the service defined by your
+existing panel router (`traefik.http.services.panel...`). The `(/mcp)?` part makes the regex cover both the three
+required paths and the two optional legacy ones. Any middlewares your existing router applies (security headers, IP allow lists) must
+be added to `panel-wellknown.middlewares` too, because routers do not inherit middlewares from each other unless they
+are set on the entrypoint.
+
+## Caddy
+
+```caddyfile
+panel.example.com {
+    @mcpwk path_regexp mcpwk ^/\.well-known/(oauth-protected-resource|oauth-authorization-server|openid-configuration)(/mcp)?$
+    rewrite @mcpwk /mcp/.well-known/{re.mcpwk.1}
+
+    # ... your existing panel configuration (php_fastcgi / reverse_proxy)
+}
+```
+
+`rewrite` is internal, so the panel receives the new path. Keep it above the `php_fastcgi`/`reverse_proxy` handler (or
+wrap both in a `route { }` block) so the order is explicit.
+
+## Apache (httpd)
+
+Needs `mod_rewrite`. In the panel's `<VirtualHost>` (or the `.htaccess`/`<Directory>` section before the panel's own
+rewrite rules):
+
+```apache
+RewriteEngine On
+RewriteRule ^/?\.well-known/(oauth-protected-resource|oauth-authorization-server|openid-configuration)(/mcp)?$ /mcp/.well-known/$1 [PT,L]
+```
+
+In a `<Directory>` or `.htaccess` context the pattern has no leading slash; the `/?` above handles both. `PT` passes the
+rewritten URL on to the rest of the request handling.
+
+## Cloudflare and other CDNs in front
+
+Cloudflare may cache `.well-known` responses; that is harmless (the documents rarely change) but purge the URLs after
+changing `APP_URL`. Also configure the panel's trusted proxies so the real client IP is used (see the README,
+Limitations).
+
+## Check
+
+```bash
+curl -s https://panel.example.com/.well-known/oauth-authorization-server/mcp
+```
+
+It must return JSON that contains `"issuer": "https://panel.example.com/mcp"`. If you get HTML (the panel's web page)
+or a 404, the rewrite is not active. Also check:
+
+```bash
+curl -s https://panel.example.com/.well-known/oauth-protected-resource/mcp   # "resource": "https://panel.example.com/mcp"
+curl -s -i -X POST https://panel.example.com/mcp                             # 401 with a WWW-Authenticate header
+```
+
+These configurations follow each server's documented directives but were not run against a live proxy by the
+author of this document; run the `curl` checks above after applying them.

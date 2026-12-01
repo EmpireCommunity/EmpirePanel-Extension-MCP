@@ -1,0 +1,19 @@
+import { PageContentBlock, PageHeading, useExtensionTranslation } from '@pterodactyl/sdk';
+import AdminConnections from '../components/AdminConnections';
+import AdminForm from '../components/AdminForm';
+import AdminOverview from '../components/AdminOverview';
+
+export default function AdminScreen() {
+    const { t } = useExtensionTranslation('messages');
+
+    return (
+        <PageContentBlock title={t('admin.title')}>
+            <div className={'emcp:grid emcp:gap-4'}>
+                <PageHeading title={t('admin.title')} description={t('admin.intro')} />
+                <AdminOverview />
+                <AdminForm />
+                <AdminConnections />
+            </div>
+        </PageContentBlock>
+    );
+}

@@ -1,0 +1,34 @@
+import { useQuery } from '@tanstack/react-query';
+import { Alert, PageContentBlock, PageHeading, Spinner, useExtensionTranslation } from '@pterodactyl/sdk';
+import { getState, keys } from '../api';
+import AuditCard from '../components/AuditCard';
+import ConnectCard from '../components/ConnectCard';
+import ConnectionsCard from '../components/ConnectionsCard';
+import PermsCard from '../components/PermsCard';
+
+export default function AccountScreen() {
+    const { t } = useExtensionTranslation('messages');
+    const state = useQuery({ queryKey: keys.state, queryFn: getState });
+
+    return (
+        <PageContentBlock title={t('account.title')}>
+            <div className={'emcp:grid emcp:gap-4'}>
+                <PageHeading title={t('account.title')} description={t('account.intro')} />
+                {state.isLoading ? (
+                    <Spinner centered />
+                ) : state.isError || !state.data ? (
+                    <Alert type={'danger'}>{t('account.load_failed')}</Alert>
+                ) : !state.data.allowed ? (
+                    <Alert type={'warning'}>{state.data.reason || t('account.not_allowed')}</Alert>
+                ) : (
+                    <>
+                        <ConnectCard state={state.data} />
+                        <PermsCard state={state.data} />
+                        <ConnectionsCard />
+                        <AuditCard />
+                    </>
+                )}
+            </div>
+        </PageContentBlock>
+    );
+}

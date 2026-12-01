@@ -8,6 +8,7 @@
     "icon": "bot",
     "requires": {
         "panel": "^2.0.0-beta.2",
+        "sdk": ">=2.0.0-beta.6 <3.0",
         "php": "^8.3"
     },
     "provider": "EmpireMcp\\EmpireMcpProvider",

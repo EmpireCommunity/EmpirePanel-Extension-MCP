@@ -15,6 +15,9 @@ class EmpireMcpProvider extends ExtensionProvider
     public function register(): void
     {
         // >>> core:register
+        // Settings is shared so its definitions are built once; tools are discovered once per process.
+        $this->app->singleton(\EmpireMcp\Support\Settings::class, fn () => new \EmpireMcp\Support\Settings($this->settings()));
+        $this->app->singleton(\EmpireMcp\Mcp\ToolRegistry::class);
         // <<< core:register
 
         // >>> oauth:register
@@ -30,9 +33,19 @@ class EmpireMcpProvider extends ExtensionProvider
         $this->loadExtensionTranslations();
 
         // >>> core:boot (settings definitions, rate limiter, audit pruning)
+        // Admin settings (docs/SPEC.md §4.1). The per-call rate limit uses Laravel's RateLimiter directly (Policy::hit()).
+        $this->registerSettings($this->app->make(\EmpireMcp\Support\Settings::class)->definition());
+        // Audit rows are also pruned with a 1 % chance on every write.
+        $this->registerSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
+            $schedule->call(static fn () => \EmpireMcp\Mcp\Audit::prune())->daily()->name('empire-mcp-audit-prune');
+        });
         // <<< core:boot
 
         // >>> oauth:boot
+        // Daily housekeeping of OAuth clients, spent tokens and lapsed connections.
+        $this->registerSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule): void {
+            $schedule->call(static fn () => \EmpireMcp\OAuth\Pruner::run())->daily()->name('empire-mcp-oauth-prune');
+        });
         // <<< oauth:boot
     }
 }
