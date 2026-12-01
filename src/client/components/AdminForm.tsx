@@ -18,10 +18,10 @@ import { GROUPS, LEVELS, getAdminConfig, keys, saveAdminConfig, type AccessMode,
 
 function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: ReactNode }) {
     return (
-        <div className={'emcp:grid emcp:gap-1'}>
+        <div>
             <Label htmlFor={id}>{label}</Label>
             {children}
-            {hint && <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{hint}</p>}
+            {hint && <p className={'input-help'}>{hint}</p>}
         </div>
     );
 }
@@ -88,7 +88,7 @@ export default function AdminForm() {
 
     return (
         <form
-            className={'emcp:grid emcp:gap-4'}
+            className={'emcp:grid emcp:gap-8'}
             onSubmit={(e) => {
                 e.preventDefault();
                 save.mutate(form);
@@ -132,9 +132,9 @@ export default function AdminForm() {
                             options={LEVELS.map((l) => ({ value: l, label: t(`levels.${l}`), textLabel: t(`levels.${l}`) }))}
                         />
                     </Field>
-                    <div className={'emcp:grid emcp:gap-2'}>
+                    <div>
                         <Label>{t('admin.general.enabled_groups')}</Label>
-                        <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>
+                        <p className={'input-help emcp:mb-3'}>
                             {t('admin.general.enabled_groups_hint')}
                         </p>
                         <div className={'emcp:grid emcp:gap-3 emcp:sm:grid-cols-2'}>
@@ -216,7 +216,7 @@ export default function AdminForm() {
 
             <Card title={t('admin.advanced.title')}>
                 <div className={'emcp:grid emcp:gap-4'}>
-                    <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('admin.advanced.intro')}</p>
+                    <p className={'emcp:m-0 emcp:text-sm'}>{t('admin.advanced.intro')}</p>
                     {text('internal_api_url')}
                     {text('internal_api_host')}
                     {num('audit_retention_days', 1)}
@@ -224,7 +224,7 @@ export default function AdminForm() {
             </Card>
 
             <div className={'emcp:flex emcp:justify-end'}>
-                <Button type={'submit'} color={'primary'} isLoading={save.isPending}>
+                <Button type={'submit'} isLoading={save.isPending}>
                     {t('admin.save')}
                 </Button>
             </div>

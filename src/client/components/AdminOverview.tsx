@@ -8,13 +8,13 @@ function Top({ title, rows }: { title: string; rows: { label: string; count: num
     const max = Math.max(...rows.map((r) => r.count), 1);
     return (
         <div className={'emcp:grid emcp:gap-1'}>
-            <span className={'emcp:font-medium'}>{title}</span>
+            <span className={'emcp:text-sm emcp:font-medium emcp:uppercase'}>{title}</span>
             {rows.slice(0, 8).map((r) => (
                 <div key={r.label} className={'emcp:flex emcp:items-center emcp:gap-2 emcp:text-sm'}>
                     <span className={'emcp:w-40 emcp:truncate'}>{r.label}</span>
-                    <div className={'emcp:h-2 emcp:flex-1 emcp:rounded emcp:bg-muted'}>
+                    <div className={'emcp:h-2 emcp:flex-1 emcp:rounded-sm emcp:bg-muted'}>
                         <div
-                            className={'emcp:h-2 emcp:rounded emcp:bg-primary'}
+                            className={'emcp:h-2 emcp:rounded-sm emcp:bg-primary'}
                             style={{ width: `${(r.count / max) * 100}%` }}
                         />
                     </div>
@@ -35,9 +35,9 @@ export default function AdminOverview() {
             {overview.isLoading ? (
                 <Spinner centered />
             ) : overview.isError || !o ? (
-                <p className={'emcp:m-0'}>{t('common.loading_failed')}</p>
+                <p className={'emcp:m-0 emcp:text-sm'}>{t('common.loading_failed')}</p>
             ) : !o.totals.calls ? (
-                <p className={'emcp:m-0 emcp:text-muted-foreground'}>{t('admin.overview.empty')}</p>
+                <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('admin.overview.empty')}</p>
             ) : (
                 <div className={'emcp:grid emcp:gap-4'}>
                     <div className={'emcp:flex emcp:flex-wrap emcp:gap-6'}>

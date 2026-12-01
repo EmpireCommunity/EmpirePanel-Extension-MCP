@@ -22,24 +22,26 @@ export default function AccountScreen() {
 
     return (
         <PageContentBlock title={t('account.title')}>
-            <div className={'emcp:grid emcp:gap-4'}>
-                <PageHeading title={t('account.title')} description={t('account.intro')} />
-                {state.isLoading ? (
-                    <Spinner centered />
-                ) : state.isError || !state.data ? (
-                    <Alert type={'danger'}>{t('account.load_failed')}</Alert>
-                ) : !state.data.allowed ? (
-                    <Alert type={'warning'}>{state.data.reason || t('account.not_allowed')}</Alert>
-                ) : (
-                    <>
+            <PageHeading title={t('account.title')} description={t('account.intro')} />
+            {state.isLoading ? (
+                <Spinner centered />
+            ) : state.isError || !state.data ? (
+                <Alert type={'danger'}>{t('account.load_failed')}</Alert>
+            ) : !state.data.allowed ? (
+                <Alert type={'warning'}>{state.data.reason || t('account.not_allowed')}</Alert>
+            ) : (
+                <div className={'emcp:mb-10 emcp:grid emcp:gap-8'}>
+                    <div className={'emcp:grid emcp:items-start emcp:gap-8 emcp:lg:grid-cols-2'}>
                         <ConnectCard state={state.data} />
                         <PermsCard state={state.data} />
-                        <ToolsCard state={state.data} />
+                    </div>
+                    <ToolsCard state={state.data} />
+                    <div className={'emcp:grid emcp:items-start emcp:gap-8 emcp:lg:grid-cols-2'}>
                         <ConnectionsCard />
                         <AuditCard />
-                    </>
-                )}
-            </div>
+                    </div>
+                </div>
+            )}
         </PageContentBlock>
     );
 }

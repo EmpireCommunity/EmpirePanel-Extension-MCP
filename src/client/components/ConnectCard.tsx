@@ -1,22 +1,46 @@
 import { useMessages } from '../messages';
-import { useState } from 'react';
-import { Button, Card, Dialog, Code, Label, cn } from '@pterodactyl/sdk';
+import { useState, type ReactNode } from 'react';
+import { Button, ContentBox, Dialog, Code, Label, cn } from '@pterodactyl/sdk';
 import type { McpState } from '../api';
 import { CLIENT_IDS, clientInfo, type ClientId } from '../clients';
 import CopyButton from './CopyButton';
 
 const keyOf = (id: ClientId) => id.replace('-', '_');
 
+/** Same look as the code block of the panel's own "Your API key" dialog. */
 function Snippet({ text, className }: { text: string; className?: string }) {
     return (
         <pre
             className={cn(
-                'emcp:m-0 emcp:overflow-x-auto emcp:rounded-md emcp:bg-sunken emcp:p-3 emcp:text-sm emcp:whitespace-pre-wrap emcp:break-all',
+                'emcp:m-0 emcp:overflow-x-auto emcp:rounded-sm emcp:bg-muted emcp:px-4 emcp:py-2 emcp:font-mono emcp:text-sm emcp:whitespace-pre-wrap emcp:break-all',
                 className
             )}
         >
-            <code>{text}</code>
+            <code className={'emcp:font-mono'}>{text}</code>
         </pre>
+    );
+}
+
+/** A labelled value with its copy button. */
+function CopyField({
+    label,
+    children,
+    copy,
+    text,
+}: {
+    label?: string;
+    children: ReactNode;
+    copy: { label: string; copiedLabel: string; failedLabel: string };
+    text: string;
+}) {
+    return (
+        <div>
+            {label && <Label>{label}</Label>}
+            {children}
+            <div className={'emcp:mt-2'}>
+                <CopyButton {...copy} isSecondary text={text} />
+            </div>
+        </div>
     );
 }
 
@@ -34,13 +58,11 @@ export default function ConnectCard({ state }: { state: McpState }) {
     };
 
     return (
-        <Card title={t('account.connect.title')}>
+        <ContentBox title={t('account.connect.title')} className={'emcp:min-w-0'}>
             <div className={'emcp:grid emcp:gap-4'}>
-                <p className={'emcp:m-0'}>{t('account.connect.intro')}</p>
+                <p className={'emcp:m-0 emcp:text-sm'}>{t('account.connect.intro')}</p>
                 <div>
                     <CopyButton
-                        size={'large'}
-                        color={'primary'}
                         text={state.prompt}
                         label={t('account.connect.copy_prompt')}
                         copiedLabel={t('account.connect.prompt_copied')}
@@ -48,7 +70,7 @@ export default function ConnectCard({ state }: { state: McpState }) {
                     />
                 </div>
 
-                <hr className={'emcp:border-border'} />
+                <hr className={'emcp:m-0 emcp:border-border'} />
                 <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('account.connect.or_manual')}</p>
 
                 <div className={'emcp:flex emcp:flex-wrap emcp:gap-2'} role={'tablist'}>
@@ -57,7 +79,6 @@ export default function ConnectCard({ state }: { state: McpState }) {
                             key={id}
                             role={'tab'}
                             aria-selected={id === client}
-                            size={'small'}
                             isSecondary={id !== client}
                             color={id === client ? 'primary' : 'grey'}
                             onClick={() => setClient(id)}
@@ -67,66 +88,53 @@ export default function ConnectCard({ state }: { state: McpState }) {
                     ))}
                 </div>
 
-                <div className={'emcp:grid emcp:gap-3'} role={'tabpanel'}>
-                    <p className={'emcp:m-0'}>{t(`account.clients.${keyOf(client)}.help`)}</p>
+                <div className={'emcp:grid emcp:gap-4'} role={'tabpanel'}>
+                    <p className={'emcp:m-0 emcp:text-sm'}>{t(`account.clients.${keyOf(client)}.help`)}</p>
 
                     {client === 'claude-desktop' || client === 'other' ? (
                         <>
                             {client === 'other' && (
-                                <div className={'emcp:grid emcp:gap-1'}>
-                                    <Label>{t('account.connect.server_name')}</Label>
+                                <CopyField label={t('account.connect.server_name')} copy={copy} text={name}>
                                     <Snippet text={name} />
-                                    <CopyButton {...copy} size={'small'} isSecondary text={name} />
-                                </div>
+                                </CopyField>
                             )}
-                            <div className={'emcp:grid emcp:gap-1'}>
-                                <Label>
-                                    {client === 'other'
+                            <CopyField
+                                label={
+                                    client === 'other'
                                         ? t('account.connect.http_url')
-                                        : t('account.clients.claude_desktop.url_label')}
-                                </Label>
+                                        : t('account.clients.claude_desktop.url_label')
+                                }
+                                copy={copy}
+                                text={url}
+                            >
                                 <Snippet text={url} />
-                                <div>
-                                    <CopyButton {...copy} size={'small'} isSecondary text={url} />
-                                </div>
-                            </div>
+                            </CopyField>
                             {client === 'other' && state.admin.accept_api_keys && (
-                                <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>
-                                    {t('account.connect.api_keys_note')}
-                                </p>
+                                <p className={'input-help'}>{t('account.connect.api_keys_note')}</p>
                             )}
                         </>
                     ) : (
                         info.snippet && (
-                            <div className={'emcp:grid emcp:gap-1'}>
+                            <CopyField copy={copy} text={info.snippet}>
                                 {info.file && (
-                                    <span className={'emcp:text-sm emcp:text-muted-foreground'}>
+                                    <p className={'input-help emcp:mb-2'}>
                                         {t('account.connect.file_label', { file: info.file })}
-                                    </span>
+                                    </p>
                                 )}
                                 <Snippet text={info.snippet} />
-                                <div>
-                                    <CopyButton {...copy} size={'small'} isSecondary text={info.snippet} />
-                                </div>
-                            </div>
+                            </CopyField>
                         )
                     )}
 
                     {client === 'codex' && (
-                        <div className={'emcp:grid emcp:gap-1'}>
-                            <Label>{t('account.clients.codex.login_label')}</Label>
+                        <CopyField label={t('account.clients.codex.login_label')} copy={copy} text={`codex mcp login ${name}`}>
                             <Snippet text={`codex mcp login ${name}`} />
-                            <div>
-                                <CopyButton {...copy} size={'small'} isSecondary text={`codex mcp login ${name}`} />
-                            </div>
-                        </div>
+                        </CopyField>
                     )}
                 </div>
 
                 <div>
-                    <Button.Text size={'small'} onClick={() => setAdvanced(true)}>
-                        {t('account.connect.advanced')}
-                    </Button.Text>
+                    <Button.Text onClick={() => setAdvanced(true)}>{t('account.connect.advanced')}</Button.Text>
                 </div>
             </div>
 
@@ -137,26 +145,18 @@ export default function ConnectCard({ state }: { state: McpState }) {
                 description={t('account.connect.advanced_intro')}
             >
                 <div className={'emcp:grid emcp:gap-4'}>
-                    <div className={'emcp:grid emcp:gap-1'}>
-                        <Label>{t('account.connect.server_name')}</Label>
+                    <CopyField label={t('account.connect.server_name')} copy={copy} text={name}>
                         <Code>{name}</Code>
-                        <div>
-                            <CopyButton {...copy} size={'small'} isSecondary text={name} />
-                        </div>
-                    </div>
-                    <div className={'emcp:grid emcp:gap-1'}>
-                        <Label>{t('account.connect.http_url')}</Label>
+                    </CopyField>
+                    <CopyField label={t('account.connect.http_url')} copy={copy} text={url}>
                         <Code>{url}</Code>
-                        <div>
-                            <CopyButton {...copy} size={'small'} isSecondary text={url} />
-                        </div>
-                    </div>
-                    <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('account.connect.transport')}</p>
+                    </CopyField>
+                    <p className={'input-help'}>{t('account.connect.transport')}</p>
                 </div>
                 <Dialog.Footer>
                     <Button.Text onClick={() => setAdvanced(false)}>{t('common.close')}</Button.Text>
                 </Dialog.Footer>
             </Dialog>
-        </Card>
+        </ContentBox>
     );
 }

@@ -4,7 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import {
     Alert,
     Button,
-    Card,
+    ContentBox,
     PageContentBlock,
     Spinner,
     toast,
@@ -72,21 +72,21 @@ export default function AuthorizeScreen({ data }: ScreenComponentProps) {
 
     return (
         <PageContentBlock title={t('authorize.title')}>
-            <div className={'emcp:mx-auto emcp:grid emcp:max-w-xl emcp:gap-4'}>
+            <div className={'emcp:mx-auto emcp:my-10 emcp:grid emcp:max-w-xl emcp:gap-4'}>
                 {request.isLoading ? (
                     <Spinner centered />
                 ) : request.isError || !request.data ? (
                     <Alert type={'warning'}>{t('authorize.expired')}</Alert>
                 ) : (
-                    <Card title={t('authorize.title')}>
+                    <ContentBox title={t('authorize.title')}>
                         <div className={'emcp:grid emcp:gap-4'}>
-                            <p className={'emcp:m-0 emcp:text-lg emcp:font-medium'}>
+                            <p className={'emcp:m-0 emcp:text-sm emcp:font-medium'}>
                                 {t('authorize.intro', { client: request.data.client_name })}
                             </p>
-                            <div className={'emcp:grid emcp:gap-1 emcp:rounded-md emcp:border emcp:border-border emcp:p-3'}>
-                                <span className={'emcp:text-sm emcp:text-muted-foreground'}>{t('authorize.return_to')}</span>
-                                <code className={'emcp:break-all emcp:text-lg emcp:font-semibold'}>{request.data.redirect_host}</code>
-                                <span className={'emcp:text-sm emcp:text-muted-foreground'}>
+                            <div className={'emcp:grid emcp:gap-1 emcp:rounded-sm emcp:border emcp:border-border emcp:p-3'}>
+                                <span className={'emcp:text-xs emcp:text-muted-foreground'}>{t('authorize.return_to')}</span>
+                                <code className={'emcp:break-all emcp:font-mono emcp:text-sm emcp:font-semibold'}>{request.data.redirect_host}</code>
+                                <span className={'emcp:text-xs emcp:text-muted-foreground'}>
                                     {t(`authorize.kind_${request.data.redirect_kind}`)}
                                 </span>
                             </div>
@@ -95,10 +95,10 @@ export default function AuthorizeScreen({ data }: ScreenComponentProps) {
                                     {t('authorize.web_warning', { host: request.data.redirect_host })}
                                 </Alert>
                             )}
-                            <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('authorize.name_warning')}</p>
+                            <p className={'input-help emcp:m-0'}>{t('authorize.name_warning')}</p>
                             <Alert type={'warning'}>{t('authorize.only_if')}</Alert>
                             {request.data.reconnect && (
-                                <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('authorize.reconnect')}</p>
+                                <p className={'input-help emcp:m-0'}>{t('authorize.reconnect')}</p>
                             )}
                             {!request.data.can_approve && (
                                 <Alert type={'danger'}>{request.data.reason || t('authorize.cannot_approve')}</Alert>
@@ -106,13 +106,13 @@ export default function AuthorizeScreen({ data }: ScreenComponentProps) {
 
                             {state.data && (
                                 <div className={'emcp:grid emcp:gap-1'}>
-                                    <span className={'emcp:font-medium'}>{t('authorize.can_title')}</span>
-                                    <ul className={'emcp:m-0 emcp:grid emcp:gap-1 emcp:pl-5'}>
+                                    <span className={'emcp:text-sm emcp:font-medium emcp:uppercase'}>{t('authorize.can_title')}</span>
+                                    <ul className={'emcp:m-0 emcp:grid emcp:gap-1 emcp:pl-5 emcp:text-sm'}>
                                         {summarize(state.data, t).map((line) => (
                                             <li key={line}>{line}</li>
                                         ))}
                                     </ul>
-                                    <span className={'emcp:text-sm emcp:text-muted-foreground'}>{t('authorize.change')}</span>
+                                    <span className={'input-help'}>{t('authorize.change')}</span>
                                 </div>
                             )}
 
@@ -121,7 +121,6 @@ export default function AuthorizeScreen({ data }: ScreenComponentProps) {
                                     {t('authorize.deny')}
                                 </Button.Danger>
                                 <Button
-                                    color={'primary'}
                                     disabled={!canApprove}
                                     isLoading={busy}
                                     onClick={() => answer.mutate('approve')}
@@ -130,7 +129,7 @@ export default function AuthorizeScreen({ data }: ScreenComponentProps) {
                                 </Button>
                             </div>
                         </div>
-                    </Card>
+                    </ContentBox>
                 )}
             </div>
         </PageContentBlock>

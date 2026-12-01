@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-01
+
+### Changed
+
+- Screens match the panel's native account/admin styling: section titles sit above the boxes (the SDK `ContentBox`,
+  like `/account/api`), body text is 14 px, help text uses the panel's `input-help`, buttons use the default size,
+  lists use the SDK `Table`, and the AI Agent page lays its sections out in a responsive grid. Behaviour, strings and
+  permissions are unchanged.
+
 ## [0.1.1] - 2026-12-01
 
 ### Fixed

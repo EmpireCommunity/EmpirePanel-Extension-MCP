@@ -566,7 +566,7 @@ $init = rpc($server, $sb, 'initialize', ['protocolVersion' => '2025-03-26']);
 same('initialize echoes version', '2025-03-26', $init['result']['protocolVersion']);
 same('initialize unknown version', '2025-06-18', rpc($server, $sb, 'initialize', ['protocolVersion' => '1999-01-01'])['result']['protocolVersion']);
 same('initialize server name', 'pterodactyl', $init['result']['serverInfo']['name']);
-same('initialize version', '0.1.1', $init['result']['serverInfo']['version']);
+same('initialize version', '0.1.2', $init['result']['serverInfo']['version']);
 same('initialize capabilities', ['tools' => ['listChanged' => false]], $init['result']['capabilities']);
 check('initialize instructions', str_contains($init['result']['instructions'], '"pterodactyl"'));
 $settings->update(['extra_instructions' => 'Be nice.']);

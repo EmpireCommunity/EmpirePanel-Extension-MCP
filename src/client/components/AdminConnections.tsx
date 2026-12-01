@@ -44,9 +44,9 @@ export default function AdminConnections() {
                 {list.isLoading ? (
                     <Spinner centered />
                 ) : list.isError ? (
-                    <p className={'emcp:m-0'}>{t('common.loading_failed')}</p>
+                    <p className={'emcp:m-0 emcp:text-sm'}>{t('common.loading_failed')}</p>
                 ) : rows.length === 0 ? (
-                    <p className={'emcp:m-0 emcp:text-muted-foreground'}>{t('admin.connections.empty')}</p>
+                    <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('admin.connections.empty')}</p>
                 ) : (
                     <div className={'emcp:overflow-x-auto'}>
                         <table className={'emcp:w-full emcp:text-left emcp:text-sm'}>
@@ -79,10 +79,10 @@ export default function AdminConnections() {
                 )}
                 {last > 1 && (
                     <div className={'emcp:flex emcp:justify-end emcp:gap-2'}>
-                        <Button size={'small'} isSecondary disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                        <Button isSecondary disabled={page <= 1} onClick={() => setPage(page - 1)}>
                             {t('common.previous')}
                         </Button>
-                        <Button size={'small'} isSecondary disabled={page >= last} onClick={() => setPage(page + 1)}>
+                        <Button isSecondary disabled={page >= last} onClick={() => setPage(page + 1)}>
                             {t('common.next')}
                         </Button>
                     </div>

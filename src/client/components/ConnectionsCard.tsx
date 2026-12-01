@@ -1,7 +1,22 @@
 import { useMessages } from '../messages';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Dialog, Spinner, fromNow, httpErrorToHuman, toast } from '@pterodactyl/sdk';
+import {
+    Button,
+    ContentBox,
+    Dialog,
+    Empty,
+    EmptyDescription,
+    EmptyHeader,
+    EmptyTitle,
+    RowActions,
+    Spinner,
+    Table,
+    fromNow,
+    httpErrorToHuman,
+    toast,
+    type TableColumn,
+} from '@pterodactyl/sdk';
 import { deleteConnection, getConnections, keys, type Connection } from '../api';
 
 export default function ConnectionsCard() {
@@ -20,36 +35,61 @@ export default function ConnectionsCard() {
         onError: (error) => toast.error(httpErrorToHuman(error)),
     });
 
+    // Same column layout as the panel's own API keys / SSH keys lists.
+    const columns = useMemo<TableColumn<Connection>[]>(
+        () => [
+            {
+                id: 'client',
+                label: <span className={'emcp:sr-only'}>{t('account.connections.title')}</span>,
+                cell: (connection) => (
+                    <div className={'emcp:min-w-40'}>
+                        <p className={'emcp:m-0 emcp:truncate emcp:font-medium'}>{connection.client_name}</p>
+                        <p className={'emcp:m-0 emcp:mt-0.5 emcp:text-xs emcp:text-muted-foreground'}>
+                            {connection.last_used_at
+                                ? t('account.connections.last_used', { when: fromNow(connection.last_used_at) })
+                                : t('account.connections.connected', { when: fromNow(connection.created_at) })}
+                            {connection.last_ip ? ` · ${t('account.connections.ip', { ip: connection.last_ip })}` : ''}
+                        </p>
+                    </div>
+                ),
+            },
+            {
+                id: 'actions',
+                label: <span className={'emcp:sr-only'}>{t('account.connections.disconnect')}</span>,
+                cell: (connection) => (
+                    <RowActions>
+                        <Button.Danger size={'xsmall'} isSecondary onClick={() => setTarget(connection)}>
+                            {t('account.connections.disconnect')}
+                        </Button.Danger>
+                    </RowActions>
+                ),
+                headerClassName: 'emcp:text-right',
+                cellClassName: 'emcp:text-right',
+            },
+        ],
+        [t]
+    );
+
     return (
-        <Card title={t('account.connections.title')}>
+        <ContentBox title={t('account.connections.title')} className={'emcp:min-w-0'}>
             {list.isLoading ? (
                 <Spinner centered />
             ) : list.isError ? (
-                <p className={'emcp:m-0'}>{t('common.loading_failed')}</p>
-            ) : !list.data || list.data.length === 0 ? (
-                <p className={'emcp:m-0 emcp:text-muted-foreground'}>{t('account.connections.empty')}</p>
+                <p className={'emcp:m-0 emcp:text-sm'}>{t('common.loading_failed')}</p>
             ) : (
-                <ul className={'emcp:m-0 emcp:grid emcp:list-none emcp:gap-3 emcp:p-0'}>
-                    {list.data.map((connection) => (
-                        <li
-                            key={connection.id}
-                            className={'emcp:flex emcp:flex-wrap emcp:items-center emcp:justify-between emcp:gap-3'}
-                        >
-                            <div>
-                                <div className={'emcp:font-medium'}>{connection.client_name}</div>
-                                <div className={'emcp:text-sm emcp:text-muted-foreground'}>
-                                    {connection.last_used_at
-                                        ? t('account.connections.last_used', { when: fromNow(connection.last_used_at) })
-                                        : t('account.connections.connected', { when: fromNow(connection.created_at) })}
-                                    {connection.last_ip ? ` · ${t('account.connections.ip', { ip: connection.last_ip })}` : ''}
-                                </div>
-                            </div>
-                            <Button.Danger size={'small'} isSecondary onClick={() => setTarget(connection)}>
-                                {t('account.connections.disconnect')}
-                            </Button.Danger>
-                        </li>
-                    ))}
-                </ul>
+                <Table
+                    rows={list.data ?? []}
+                    columns={columns}
+                    keyOf={(connection) => String(connection.id)}
+                    emptyState={
+                        <Empty size={'compact'}>
+                            <EmptyHeader>
+                                <EmptyTitle>{t('account.connections.title')}</EmptyTitle>
+                                <EmptyDescription>{t('account.connections.empty')}</EmptyDescription>
+                            </EmptyHeader>
+                        </Empty>
+                    }
+                />
             )}
 
             <Dialog.Confirm
@@ -62,6 +102,6 @@ export default function ConnectionsCard() {
             >
                 {t('account.connections.confirm_body', { client: target?.client_name ?? '' })}
             </Dialog.Confirm>
-        </Card>
+        </ContentBox>
     );
 }

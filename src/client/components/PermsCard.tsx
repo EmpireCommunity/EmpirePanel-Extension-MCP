@@ -1,7 +1,7 @@
 import { useMessages } from '../messages';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Label, Select, Switch, httpErrorToHuman, toast } from '@pterodactyl/sdk';
+import { Button, ContentBox, Label, Select, Switch, httpErrorToHuman, toast } from '@pterodactyl/sdk';
 import { GROUPS, LEVELS, keys, savePrefs, type Level, type McpState, type Prefs } from '../api';
 import { withSelection } from '../serverSelection';
 import ServerPicker from './ServerPicker';
@@ -49,7 +49,7 @@ export default function PermsCard({ state }: { state: McpState }) {
         }));
 
     return (
-        <Card title={t('account.perms.title')}>
+        <ContentBox title={t('account.perms.title')} className={'emcp:min-w-0'}>
             <div className={'emcp:grid emcp:gap-6'}>
                 <Switch
                     checked={draft.enabled}
@@ -58,7 +58,7 @@ export default function PermsCard({ state }: { state: McpState }) {
                     description={t('account.perms.enabled_hint')}
                 />
 
-                <div className={'emcp:grid emcp:gap-2'}>
+                <div>
                     <Label>{t('account.perms.servers')}</Label>
                     <ServerPicker
                         servers={state.servers}
@@ -73,7 +73,7 @@ export default function PermsCard({ state }: { state: McpState }) {
                     />
                 </div>
 
-                <div className={'emcp:grid emcp:gap-2'}>
+                <div>
                     <Label htmlFor={'emcp-level'}>{t('account.perms.level')}</Label>
                     <Select
                         id={'emcp-level'}
@@ -86,17 +86,17 @@ export default function PermsCard({ state }: { state: McpState }) {
                             disabled: levelRank(level) > maxRank,
                         }))}
                     />
-                    <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t(`levels.${draft.level}_hint`)}</p>
+                    <p className={'input-help'}>{t(`levels.${draft.level}_hint`)}</p>
                     {maxRank < LEVELS.length - 1 && (
-                        <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>
+                        <p className={'input-help'}>
                             {t('account.perms.level_limited', { level: t(`levels.${state.admin.max_level}`) })}
                         </p>
                     )}
                 </div>
 
-                <div className={'emcp:grid emcp:gap-2'}>
+                <div>
                     <Label>{t('account.perms.groups')}</Label>
-                    <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('account.perms.groups_hint')}</p>
+                    <p className={'input-help emcp:mb-3'}>{t('account.perms.groups_hint')}</p>
                     <div className={'emcp:grid emcp:gap-3 emcp:sm:grid-cols-2'}>
                         {availableGroups.map((group) => (
                             <Switch
@@ -113,17 +113,17 @@ export default function PermsCard({ state }: { state: McpState }) {
                 <div className={'emcp:flex emcp:flex-wrap emcp:items-center emcp:justify-end emcp:gap-3'}>
                     {dirty && (
                         <>
-                            <span className={'emcp:text-sm emcp:text-muted-foreground'}>{t('account.perms.unsaved')}</span>
+                            <span className={'input-help emcp:mt-0'}>{t('account.perms.unsaved')}</span>
                             <Button.Text onClick={() => setDraft(state.prefs)} disabled={save.isPending}>
                                 {t('account.perms.discard')}
                             </Button.Text>
                         </>
                     )}
-                    <Button color={'primary'} disabled={!dirty} isLoading={save.isPending} onClick={() => save.mutate()}>
+                    <Button disabled={!dirty} isLoading={save.isPending} onClick={() => save.mutate()}>
                         {t('account.perms.save')}
                     </Button>
                 </div>
             </div>
-        </Card>
+        </ContentBox>
     );
 }

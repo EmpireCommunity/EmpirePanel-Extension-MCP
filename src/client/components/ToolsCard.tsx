@@ -1,6 +1,6 @@
 import { useMessages } from '../messages';
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card } from '@pterodactyl/sdk';
+import { Badge, Button, ContentBox } from '@pterodactyl/sdk';
 import { GROUPS, type McpState, type ToolInfo } from '../api';
 
 /** Groups in display order; unknown groups (newer backend) go last. */
@@ -28,12 +28,11 @@ export default function ToolsCard({ state }: { state: McpState }) {
     const total = groups.reduce((n, [, list]) => n + list.length, 0);
 
     return (
-        <Card title={t('account.tools.title')}>
+        <ContentBox title={t('account.tools.title')} className={'emcp:min-w-0'}>
             <div className={'emcp:grid emcp:gap-3'}>
-                <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('account.tools.intro')}</p>
+                <p className={'emcp:m-0 emcp:text-sm'}>{t('account.tools.intro')}</p>
                 <div>
                     <Button
-                        size={'small'}
                         isSecondary
                         color={'grey'}
                         aria-expanded={open}
@@ -44,15 +43,15 @@ export default function ToolsCard({ state }: { state: McpState }) {
                 </div>
                 {open &&
                     (total === 0 ? (
-                        <p className={'emcp:m-0 emcp:text-muted-foreground'}>{t('account.tools.empty')}</p>
+                        <p className={'emcp:m-0 emcp:text-sm emcp:text-muted-foreground'}>{t('account.tools.empty')}</p>
                     ) : (
                         groups.map(([group, list]) => (
-                            <details key={group} className={'emcp:rounded-md emcp:border emcp:border-border emcp:p-3'}>
+                            <details key={group} className={'emcp:rounded-sm emcp:border emcp:border-border emcp:p-3 emcp:text-sm'}>
                                 <summary className={'emcp:cursor-pointer emcp:font-medium'}>
                                     {t(`groups.${group}`)} ({list.length})
                                 </summary>
                                 {group === 'admin' && (
-                                    <p className={'emcp:mt-2 emcp:mb-0 emcp:text-sm emcp:text-muted-foreground'}>
+                                    <p className={'input-help emcp:mb-0'}>
                                         {t('groups_hint.admin')}
                                     </p>
                                 )}
@@ -60,7 +59,7 @@ export default function ToolsCard({ state }: { state: McpState }) {
                                     {list.map((tool) => (
                                         <li key={tool.name} className={'emcp:grid emcp:gap-1'}>
                                             <div className={'emcp:flex emcp:flex-wrap emcp:items-center emcp:gap-2'}>
-                                                <code className={'emcp:text-sm'}>{tool.name}</code>
+                                                <code className={'emcp:font-mono emcp:text-xs'}>{tool.name}</code>
                                                 <Badge tone={'neutral'} variant={'soft'}>
                                                     {t(`account.tools.level_${tool.level}`)}
                                                 </Badge>
@@ -75,7 +74,7 @@ export default function ToolsCard({ state }: { state: McpState }) {
                                                     </Badge>
                                                 )}
                                             </div>
-                                            <span className={'emcp:text-sm emcp:text-muted-foreground'}>
+                                            <span className={'input-help emcp:mt-0'}>
                                                 {tool.description}
                                             </span>
                                         </li>
@@ -85,6 +84,6 @@ export default function ToolsCard({ state }: { state: McpState }) {
                         ))
                     ))}
             </div>
-        </Card>
+        </ContentBox>
     );
 }

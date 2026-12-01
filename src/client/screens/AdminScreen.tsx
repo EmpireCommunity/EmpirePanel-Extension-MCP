@@ -17,8 +17,8 @@ export default function AdminScreen() {
 
     return (
         <PageContentBlock title={t('admin.title')}>
-            <div className={'emcp:grid emcp:gap-4'}>
-                <PageHeading title={t('admin.title')} description={t('admin.intro')} />
+            <PageHeading title={t('admin.title')} description={t('admin.intro')} />
+            <div className={'emcp:mb-10 emcp:grid emcp:gap-8'}>
                 <AdminOverview />
                 <AdminForm />
                 <AdminConnections />

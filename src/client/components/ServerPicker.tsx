@@ -16,7 +16,7 @@ export default function ServerPicker({ servers, value, onChange, disabled, label
 
     return (
         <div className={'emcp:grid emcp:gap-2'}>
-            <label className={'emcp:flex emcp:items-start emcp:gap-3 emcp:font-medium'}>
+            <label className={'emcp:flex emcp:items-start emcp:gap-3 emcp:text-sm emcp:font-medium'}>
                 <Checkbox
                     checked={value.all_servers}
                     disabled={disabled}
@@ -25,17 +25,17 @@ export default function ServerPicker({ servers, value, onChange, disabled, label
                 />
                 <span>
                     {labels.all}
-                    <span className={'emcp:block emcp:text-sm emcp:font-normal emcp:text-muted-foreground'}>
+                    <span className={'input-help emcp:block emcp:font-normal'}>
                         {labels.allHint}
                     </span>
                 </span>
             </label>
             <div className={'emcp:grid emcp:gap-2 emcp:border-t emcp:border-border emcp:pt-2'}>
                 {servers.length === 0 && (
-                    <p className={'emcp:text-sm emcp:text-muted-foreground'}>{labels.none}</p>
+                    <p className={'input-help'}>{labels.none}</p>
                 )}
                 {servers.map((server) => (
-                    <label key={server.identifier} className={'emcp:flex emcp:items-center emcp:gap-3'}>
+                    <label key={server.identifier} className={'emcp:flex emcp:items-center emcp:gap-3 emcp:text-sm'}>
                         <Checkbox
                             checked={checked.has(server.identifier)}
                             disabled={disabled}
