@@ -18,32 +18,13 @@ final class Locale
     /** The best lang directory for a user language (`pt_BR`, `pt-br`, `pt`, `en`, ...), or `en`. */
     public static function resolve(?string $language): string
     {
-        $wanted = self::normalize($language);
-        if ($wanted === '') {
+        // The panel only accepts two-letter locales (`pt`, `en`, ...): `pt_BR`, `pt-BR`, `pt_PT` -> `pt`.
+        $base = explode('_', self::normalize($language))[0];
+        if (preg_match('/^[a-z]{2}$/', $base) !== 1) {
             return self::FALLBACK;
         }
 
-        $available = self::available();
-        foreach ($available as $dir) {
-            if (self::normalize($dir) === $wanted) {
-                return $dir;
-            }
-        }
-
-        // "pt" -> first "pt_*" directory; "pt_PT" -> "pt" directory.
-        $base = explode('_', $wanted)[0];
-        foreach ($available as $dir) {
-            if (self::normalize($dir) === $base) {
-                return $dir;
-            }
-        }
-        foreach ($available as $dir) {
-            if (explode('_', self::normalize($dir))[0] === $base) {
-                return $dir;
-            }
-        }
-
-        return self::FALLBACK;
+        return in_array($base, self::available(), true) ? $base : self::FALLBACK;
     }
 
     /** Translate `errors.<key>` of this extension for an explicit locale. */

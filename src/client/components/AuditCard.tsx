@@ -1,9 +1,10 @@
+import { useMessages } from '../messages';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, Spinner, fromNow, useExtensionTranslation } from '@pterodactyl/sdk';
+import { Badge, Card, Spinner, fromNow } from '@pterodactyl/sdk';
 import { getAudit, keys } from '../api';
 
 export default function AuditCard() {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const audit = useQuery({ queryKey: keys.audit, queryFn: getAudit });
 
     return (

@@ -157,7 +157,7 @@ $settings->savePrefs($root, ['groups' => Settings::GROUPS]);
 $settings->update(['enabled_groups' => 'servers']);
 same('admin group disabled by the admin: hidden', ['w2_tool'], $names($root));
 $settings->update(['enabled_groups' => Settings::GROUPS]);
-$ptDenial = (new Policy($plain, $settings, 'pt_BR'))->toolDenial(new W2Root);
+$ptDenial = (new Policy($plain, $settings, 'pt'))->toolDenial(new W2Root);
 check('root-only denial is localized', str_contains((string) $ptDenial, 'administradores'), (string) $ptDenial);
 
 // ------------------------------------------------------------------ initialize instructions
@@ -175,7 +175,7 @@ $ctxRoot = new ToolContext($base, new Policy($root, $settings), 'en', null, $set
 $ctxUser = new ToolContext($base, new Policy($plain, $settings), 'en', null, $settings->limits(), $plain);
 same('application() url for root', 'http://panel.test/api/application/nodes', $ctxRoot->application()->url('nodes'));
 throws('application() refuses a non-root user', fn () => $ctxUser->application(), 'administrators');
-throws('application() localized (pt_BR)', fn () => (new ToolContext($base, new Policy($plain, $settings, 'pt_BR'), 'pt_BR', null, $settings->limits(), $plain))->application(), 'administradores');
+throws('application() localized (pt)', fn () => (new ToolContext($base, new Policy($plain, $settings, 'pt'), 'pt', null, $settings->limits(), $plain))->application(), 'administradores');
 throws('application() path guard', fn () => $ctxRoot->application()->url('../client/account'), 'outside');
 throws('application() refuses an absolute URL', fn () => $ctxRoot->application()->url('https://evil.test/x'), 'outside');
 
@@ -224,8 +224,8 @@ foreach ([
     [$c] = $stateCtx($attrs);
     throws("ensureServerReady refuses: $label", fn () => $c->ensureServerReady(), $needle);
 }
-[$c] = $stateCtx(['status' => 'installing'], 'pt_BR');
-throws('ensureServerReady is localized (pt_BR)', fn () => $c->ensureServerReady(), 'instalando');
+[$c] = $stateCtx(['status' => 'installing'], 'pt');
+throws('ensureServerReady is localized (pt)', fn () => $c->ensureServerReady(), 'instalando');
 [$c] = $stateCtx(['status' => 'running']);
 $c->ensureServerReady();
 check('an unknown/normal status does not block', true);
@@ -275,7 +275,7 @@ config([$cfgKey => 2]);
 $noTotp = makeUser(23, 'nototp', false);
 $denial = (new Policy($noTotp, $settings))->adminDenial();
 check('2FA required for all: user without 2FA is refused (localized)', $denial !== null && str_contains($denial, 'two-factor'), (string) $denial);
-check('2FA refusal in pt_BR', str_contains((string) (new Policy($noTotp, $settings, 'pt_BR'))->adminDenial(), 'duas etapas'));
+check('2FA refusal in pt', str_contains((string) (new Policy($noTotp, $settings, 'pt'))->adminDenial(), 'duas etapas'));
 check('2FA required for all: root admin without 2FA refused too', (new Policy($root, $settings))->adminDenial() !== null);
 $withTotp = makeUser(24, 'withtotp', false);
 $withTotp->use_totp = true;

@@ -2,7 +2,7 @@
 
 This file is the single contract every contributor (human or agent) follows. If something here is wrong or missing,
 report it instead of silently diverging. Code, identifiers, comments and English strings are in English; Portuguese
-(`pt_BR`) is the additional language.
+(`pt`) is the additional language.
 
 ## 1. What it is
 
@@ -49,7 +49,7 @@ src/Http/Controllers/Admin*.php     core (config, overview) / oauth (connections
 routes/root.php                     shared: core adds MCP routes, oauth adds OAuth routes (separate marked blocks)
 routes/client.php, routes/admin.php shared, marked blocks
 database/migrations/                core: 2026_12_01_000100_*, oauth: 2026_12_01_000200_*
-resources/lang/{en,pt_BR}/          tools.php (tools), errors.php (core), oauth.php (oauth), messages.php (frontend)
+resources/lang/{en,pt}/          tools.php (tools), errors.php (core), oauth.php (oauth), messages.php (frontend)
 src/client/                         frontend (React)
 package.json, vite/vitest/tsconfig, scripts/   devenv
 docs/                               docs
@@ -377,7 +377,9 @@ log shows which actions an agent caused. (Idea adapted from izuna; see `THIRD_PA
 
 ### 6.6 Locale
 User locale = the panel user's `language` attribute (from `GET /api/client/account`, cache 5 min per key) mapped to
-a lang directory (`pt_BR`, `en`, …); fallback `en`. Use `trans(..., [], $locale)`.
+a lang directory (`pt`, `en`, …); fallback `en`. Use `trans(..., [], $locale)`. Lang directories are **two-letter**
+(`en`, `pt`) because the panel only accepts two-letter locales (`LocaleRequest`: `/^[a-z][a-z]$/`): `Locale::resolve()`
+maps `pt_BR`, `pt-BR`, `pt_PT` to `pt`, any `xx_YY`/`xx-YY` to `xx`, and anything without a directory to `en`.
 
 ## 7. OAuth storage (oauth)
 - `ext_empire_mcp_clients`: id (string, random 32), client_name, redirect_uris (json), created_at, last_used_at.
@@ -410,12 +412,19 @@ a lang directory (`pt_BR`, `en`, …); fallback `en`. Use `trans(..., [], $local
 - Admin screen: settings form (§4.1) grouped as General, Security and limits, Addresses shown to users, Advanced;
   Overview (usage); all connections with revoke.
 - Use only `@pterodactyl/sdk` components/hooks and Tailwind with the `emcp` prefix. Strings via
-  `useExtensionTranslation('messages')`; `resources/lang/en/messages.php` is the source, `pt_BR/messages.php` the
-  translation. Language follows the panel locale; English is the fallback.
+  `useMessages()` (`src/client/messages.ts`), **not** the panel's `useExtensionTranslation`: Pterodactyl
+  v2.0.0-beta.4 (still on `2.0-develop`) builds its i18next request as `locale=pt+en` because of `fallbackLng: 'en'`, while
+  `LocaleRequest` only accepts one two-letter code, so every non-English user gets a redirect and raw keys. The hook
+  reads `GET /api/client/extensions/empire-mcp/messages` (`{locale, messages}`: the `messages` group for the user's
+  language merged over English, flat dotted keys, `Cache-Control: private, max-age=300` + ETag), supports `:name` and
+  `{{name}}` placeholders, and screens show the panel spinner until it settles. If the request fails, the bundled
+  `src/client/fallback.en.json` is used (regenerate with `php tests/lang.php --write-fallback`; `tests/lang.php` fails
+  when it drifts). `resources/lang/en/messages.php` is the source, `pt/messages.php` the translation. Language follows
+  the panel user's language; English is the fallback.
 - Copy prompt (en): `Add a Streamable HTTP MCP server named "{server_name}" at {mcp_url} to my user-level MCP
   configuration on this PC. It uses OAuth browser sign-in: the first time it is used, a browser window opens the panel
   so I can approve access. If you cannot configure MCP servers directly, show me where to add it manually.`
-  (pt_BR equivalent in the translations; the backend `/state` returns it already localized.)
+  (pt equivalent in the translations; the backend `/state` returns it already localized.)
 
 ## 9. Security rules (everyone)
 - Validate every input; encode every path segment; reject `..`, control chars, absolute URLs in paths.

@@ -1,10 +1,19 @@
-import { PageContentBlock, PageHeading, useExtensionTranslation } from '@pterodactyl/sdk';
+import { useMessages } from '../messages';
+import { PageContentBlock, PageHeading, Spinner } from '@pterodactyl/sdk';
 import AdminConnections from '../components/AdminConnections';
 import AdminForm from '../components/AdminForm';
 import AdminOverview from '../components/AdminOverview';
 
 export default function AdminScreen() {
-    const { t } = useExtensionTranslation('messages');
+    const { t, ready } = useMessages();
+
+    if (!ready) {
+        return (
+            <PageContentBlock>
+                <Spinner centered />
+            </PageContentBlock>
+        );
+    }
 
     return (
         <PageContentBlock title={t('admin.title')}>

@@ -1,5 +1,6 @@
+import { useMessages } from '../messages';
 import { useQuery } from '@tanstack/react-query';
-import { Card, Spinner, useExtensionTranslation } from '@pterodactyl/sdk';
+import { Card, Spinner } from '@pterodactyl/sdk';
 import { getOverview, keys } from '../api';
 
 function Top({ title, rows }: { title: string; rows: { label: string; count: number }[] }) {
@@ -25,7 +26,7 @@ function Top({ title, rows }: { title: string; rows: { label: string; count: num
 }
 
 export default function AdminOverview() {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const overview = useQuery({ queryKey: keys.adminOverview, queryFn: getOverview });
     const o = overview.data;
 

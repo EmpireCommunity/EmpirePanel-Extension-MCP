@@ -2,7 +2,7 @@
 
 /*
  * Translation consistency (no Laravel needed):
- *   1. every group (errors, tools, oauth, messages) has the same key set in `en` and `pt_BR`;
+ *   1. every group (errors, tools, oauth, messages) has the same key set in `en` and `pt`;
  *   2. every `t('...')` key used by the frontend (src/client) exists in messages.php. Keys built with
  *      `${...}` are matched as wildcards and must match at least one key.
  *
@@ -39,15 +39,15 @@ function fail(string $msg): void
 
 $all = [];
 $groups = ['errors', 'tools', 'oauth', 'messages'];
-if (is_file("$root/resources/lang/en/tools_admin.php") || is_file("$root/resources/lang/pt_BR/tools_admin.php")) {
+if (is_file("$root/resources/lang/en/tools_admin.php") || is_file("$root/resources/lang/pt/tools_admin.php")) {
     $groups[] = 'tools_admin'; // admin tools (Tool::langKey() = tools_admin.<name>); both languages are required once it exists
 }
 foreach ($groups as $group) {
     $en = flatten(require "$root/resources/lang/en/$group.php");
-    $pt = flatten(require "$root/resources/lang/pt_BR/$group.php");
+    $pt = flatten(require "$root/resources/lang/pt/$group.php");
     $checks++;
     foreach (array_diff_key($en, $pt) as $k => $_) {
-        fail("$group: key '$k' is missing in pt_BR");
+        fail("$group: key '$k' is missing in pt");
     }
     foreach (array_diff_key($pt, $en) as $k => $_) {
         fail("$group: key '$k' is missing in en");
@@ -87,6 +87,19 @@ foreach ($all['tools_admin'] ?? [] as $k => $_) {
 }
 
 $messages = $all['messages'];
+
+// The frontend bundles the English strings (src/client/fallback.en.json) for when GET /messages fails; it must equal
+// resources/lang/en/messages.php. `php tests/lang.php --write-fallback` regenerates it.
+$fallbackPath = "$root/src/client/fallback.en.json";
+$fallbackJson = json_encode($messages, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
+if (in_array('--write-fallback', $argv ?? [], true)) {
+    file_put_contents($fallbackPath, $fallbackJson);
+    echo "lang: wrote src/client/fallback.en.json\n";
+}
+$checks++;
+if (! is_file($fallbackPath) || json_decode((string) file_get_contents($fallbackPath), true) !== $messages) {
+    fail('src/client/fallback.en.json differs from resources/lang/en/messages.php (run: php tests/lang.php --write-fallback)');
+}
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/src/client", FilesystemIterator::SKIP_DOTS));
 $used = 0;
 foreach ($files as $file) {

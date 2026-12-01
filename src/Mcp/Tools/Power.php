@@ -70,7 +70,7 @@ class Power extends BaseTool
                 : ['line' => Poll::forLine($watch, $until, null, $timeout)];
         });
 
-        $out = $this->out($ctx, 'done', ['action' => $action]);
+        $out = $this->out($ctx, 'sent', ['action' => $action]);
         if (isset($r['state'])) {
             $s = $r['state'];
 

@@ -31,7 +31,8 @@ class ServerDetails extends BaseTool
 
         $status = ! empty($s['status']) ? ' — ' . $s['status'] : '';
         $suspended = ! empty($s['is_suspended']) ? ' — ' . $this->out($ctx, 'suspended') : '';
-        $role = $this->out($ctx, ! empty($s['server_owner']) ? 'role_owner' : 'role_subuser');
+        // A non-owner holding "*" is not a subuser (subusers have an explicit list): it is administrator access.
+        $role = $this->out($ctx, ! empty($s['server_owner']) ? 'role_owner' : (in_array('*', $perms, true) ? 'role_admin' : 'role_subuser'));
 
         return implode("\n", [
             $this->out($ctx, 'name', ['v' => $s['name'] ?? '-']),

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Textos do núcleo do MCP para o usuário (pt_BR). A fonte é o inglês (en/errors.php).
+ * Textos do núcleo do MCP para o usuário (pt). A fonte é o inglês (en/errors.php).
  */
 return [
     'panel' => [

@@ -1,5 +1,6 @@
+import { useMessages } from '../messages';
 import { useState } from 'react';
-import { Button, Card, Dialog, Code, Label, useExtensionTranslation, cn } from '@pterodactyl/sdk';
+import { Button, Card, Dialog, Code, Label, cn } from '@pterodactyl/sdk';
 import type { McpState } from '../api';
 import { CLIENT_IDS, clientInfo, type ClientId } from '../clients';
 import CopyButton from './CopyButton';
@@ -20,7 +21,7 @@ function Snippet({ text, className }: { text: string; className?: string }) {
 }
 
 export default function ConnectCard({ state }: { state: McpState }) {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const [client, setClient] = useState<ClientId>('claude-code');
     const [advanced, setAdvanced] = useState(false);
     const name = state.admin.server_name;

@@ -1,5 +1,6 @@
+import { useMessages } from '../messages';
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card, useExtensionTranslation } from '@pterodactyl/sdk';
+import { Badge, Button, Card } from '@pterodactyl/sdk';
 import { GROUPS, type McpState, type ToolInfo } from '../api';
 
 /** Groups in display order; unknown groups (newer backend) go last. */
@@ -17,7 +18,7 @@ export function groupTools(tools: ToolInfo[], showRootOnly: boolean): [string, T
 }
 
 export default function ToolsCard({ state }: { state: McpState }) {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const [open, setOpen] = useState(false);
     const tools = state.tools;
     // Root-only tools are shown only to root admins. The backend already hides them for everyone else.

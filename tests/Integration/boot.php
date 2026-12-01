@@ -151,7 +151,7 @@ foreach ([
     'GET /mcp/.well-known/oauth-protected-resource', 'GET /mcp/.well-known/oauth-authorization-server', 'GET /mcp/.well-known/openid-configuration',
     'POST /mcp/oauth/register', 'POST /mcp/oauth/token', 'POST /mcp/oauth/revoke', 'GET /mcp/oauth/authorize',
     'GET /api/client/extensions/empire-mcp/state', 'PUT /api/client/extensions/empire-mcp/prefs', 'GET /api/client/extensions/empire-mcp/audit',
-    'GET /api/client/extensions/empire-mcp/connections',
+    'GET /api/client/extensions/empire-mcp/connections', 'GET /api/client/extensions/empire-mcp/messages',
     'GET /api/admin/extensions/empire-mcp/config', 'PUT /api/admin/extensions/empire-mcp/config', 'GET /api/admin/extensions/empire-mcp/overview',
     'GET /api/admin/extensions/empire-mcp/connections',
 ] as $expected) {
@@ -188,7 +188,7 @@ check('authorization server metadata', $r['status'] === 200 && ($r['json']['code
 $r = call('POST', '/mcp/oauth/register', ['CONTENT_TYPE' => 'application/json'], json_encode(['client_name' => 'Boot test', 'redirect_uris' => ['http://127.0.0.1:8123/cb'], 'token_endpoint_auth_method' => 'none']));
 check('dynamic client registration works without CSRF or session', $r['status'] === 201 && isset($r['json']['client_id']), [$r['status'], $r['raw']]);
 
-foreach (['GET /api/client/extensions/empire-mcp/state', 'PUT /api/client/extensions/empire-mcp/prefs', 'GET /api/client/extensions/empire-mcp/connections'] as $route) {
+foreach (['GET /api/client/extensions/empire-mcp/state', 'PUT /api/client/extensions/empire-mcp/prefs', 'GET /api/client/extensions/empire-mcp/connections', 'GET /api/client/extensions/empire-mcp/messages'] as $route) {
     [$method, $uri] = explode(' ', $route);
     $r = call($method, $uri);
     check("$route without authentication -> 401", $r['status'] === 401, $r['status']);
@@ -201,7 +201,7 @@ foreach (['GET /api/admin/extensions/empire-mcp/config', 'GET /api/admin/extensi
 
 // ---- authenticated API shapes (what the frontend consumes) ----------------------------------------
 $admin = Pterodactyl\Models\User::query()->forceCreate(['uuid' => (string) Illuminate\Support\Str::uuid(), 'username' => 'boot-admin', 'email' => 'admin@example.test', 'language' => 'en', 'root_admin' => true]);
-$plain = Pterodactyl\Models\User::query()->forceCreate(['uuid' => (string) Illuminate\Support\Str::uuid(), 'username' => 'boot-user', 'email' => 'user@example.test', 'language' => 'pt_BR', 'root_admin' => false]);
+$plain = Pterodactyl\Models\User::query()->forceCreate(['uuid' => (string) Illuminate\Support\Str::uuid(), 'username' => 'boot-user', 'email' => 'user@example.test', 'language' => 'pt', 'root_admin' => false]);
 function actAs(Pterodactyl\Models\User $user): void
 {
     // A browser session (what the SPA uses): the user plus a transient token, set on the guard the panel's routes use.
@@ -238,6 +238,12 @@ $r = put('/api/client/extensions/empire-mcp/prefs', ['level' => 'read']);
 check('client PUT /prefs takes a partial change and returns {prefs, effective}', $r['status'] === 200 && $r['json']['prefs']['level'] === 'read' && $r['json']['effective']['level'] === 'read' && $r['json']['prefs']['all_servers'] === true, [$r['status'], $r['raw']]);
 $r = call('GET', '/api/client/extensions/empire-mcp/audit');
 check('client GET /audit -> {data: []}', $r['status'] === 200 && ($r['json'] ?? null) === ['data' => []], [$r['status'], $r['raw']]);
+$r = call('GET', '/api/client/extensions/empire-mcp/messages');
+$ptRaw = require dirname(__DIR__, 2).'/resources/lang/pt/messages.php';
+check('client GET /messages: pt user gets the pt strings, flat dotted keys, private cache + ETag', $r['status'] === 200 && ($r['json']['locale'] ?? null) === 'pt' && ($r['json']['messages']['account.title'] ?? null) === $ptRaw['account']['title'] && $r['json']['messages']['account.title'] !== (require dirname(__DIR__, 2).'/resources/lang/en/messages.php')['account']['title'] && str_contains((string) $r['headers']->get('Cache-Control'), 'private') && str_contains((string) $r['headers']->get('Cache-Control'), 'max-age=300') && str_starts_with((string) $r['headers']->get('ETag'), '"'), [$r['status'], substr($r['raw'], 0, 300)]);
+$etag = (string) $r['headers']->get('ETag');
+$r304 = call('GET', '/api/client/extensions/empire-mcp/messages', ['HTTP_IF_NONE_MATCH' => $etag]);
+check('client GET /messages: If-None-Match -> 304', $r304['status'] === 304 && $r304['raw'] === '', [$r304['status']]);
 $r = call('GET', '/api/client/extensions/empire-mcp/connections');
 check('client GET /connections -> bare array', $r['status'] === 200 && $r['json'] === [], [$r['status'], $r['raw']]);
 // Root administrators always pass every access mode, `listed` included (they are not on the list here).
@@ -247,7 +253,7 @@ check('client GET /state: a root admin passes in listed mode without being liste
 put('/api/admin/extensions/empire-mcp/config', ['access_mode' => 'admins']);
 actAs($plain);
 $r = call('GET', '/api/client/extensions/empire-mcp/state');
-check('client GET /state: non-admin in admins mode -> allowed=false with a (pt_BR) reason', $r['status'] === 200 && $r['json']['allowed'] === false && is_string($r['json']['reason'] ?? null) && $r['json']['reason'] !== '', [$r['status'], $r['raw']]);
+check('client GET /state: non-admin in admins mode -> allowed=false with a (pt) reason', $r['status'] === 200 && $r['json']['allowed'] === false && is_string($r['json']['reason'] ?? null) && $r['json']['reason'] !== '', [$r['status'], $r['raw']]);
 
 // ---- wave 2 core: is_root_admin, tools, admin group, 2FA, activity tag --------------------------
 actAs($admin);
@@ -269,7 +275,7 @@ $listedRoot = array_values(array_filter($r['json']['tools'] ?? [], static fn ($t
 check('state: root admin with allow_admin_tools sees every root-only tool', ($r['json']['is_root_admin'] ?? null) === true && count($listedRoot) === count($rootOnly), [count($listedRoot), count($rootOnly)]);
 config(['pterodactyl.auth.2fa_required' => 2]);
 // (The panel's own middleware already blocks its API for such users, so the policy is checked directly.)
-$denial = (new EmpireMcp\Support\Policy($plain, $app->make(EmpireMcp\Support\Settings::class), 'pt_BR'))->adminDenial();
+$denial = (new EmpireMcp\Support\Policy($plain, $app->make(EmpireMcp\Support\Settings::class), 'pt'))->adminDenial();
 check('2FA required and missing: MCP access refused with a localized reason', is_string($denial) && str_contains($denial, 'duas etapas'), $denial);
 config(['pterodactyl.auth.2fa_required' => 0]);
 actAs($admin);

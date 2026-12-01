@@ -1,8 +1,14 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createExtensionTestHost } from '@pterodactyl/sdk/testing';
 import ToolsCard from './components/ToolsCard';
+import { preloadIdentityMessages } from './testMessages';
 import type { McpState, ToolInfo } from './api';
+
+vi.mock('./api', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('./api')>()),
+    getMessages: async () => (await import('./testMessages')).identityMessages(),
+}));
 
 const tools: ToolInfo[] = [
     { name: 'list_servers', group: 'servers', level: 'read', mutates: false, root_only: false, description: 'List your servers' },
@@ -24,6 +30,7 @@ const host = createExtensionTestHost();
 afterEach(cleanup);
 
 it('lists tools grouped, with confirmation mark, after expanding', async () => {
+    await preloadIdentityMessages(host.queryClient);
     render(<ToolsCard state={{ ...base, tools }} />, { wrapper: host.Wrapper });
     expect(screen.queryByText('list_servers')).toBeNull();
     fireEvent.click(await screen.findByRole('button', { expanded: false }));
@@ -34,6 +41,7 @@ it('lists tools grouped, with confirmation mark, after expanding', async () => {
 });
 
 it('hides root-only tools from a viewer known not to be root', async () => {
+    await preloadIdentityMessages(host.queryClient);
     render(<ToolsCard state={{ ...base, tools, is_root_admin: false }} />, { wrapper: host.Wrapper });
     fireEvent.click(await screen.findByRole('button', { expanded: false }));
     expect(screen.queryByText('admin_create_server')).toBeNull();
@@ -41,6 +49,7 @@ it('hides root-only tools from a viewer known not to be root', async () => {
 });
 
 it('renders nothing when the backend sends no tool list', async () => {
+    await preloadIdentityMessages(host.queryClient);
     const { container } = render(<ToolsCard state={base} />, { wrapper: host.Wrapper });
     expect(container.textContent ?? '').not.toMatch(/account.tools/);
 });

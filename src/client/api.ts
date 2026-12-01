@@ -177,6 +177,7 @@ export const keys = {
     state: ['empire-mcp', 'state'] as const,
     connections: ['empire-mcp', 'connections'] as const,
     audit: ['empire-mcp', 'audit'] as const,
+    messages: ['empire-mcp', 'messages'] as const,
     request: (id: string) => ['empire-mcp', 'request', id] as const,
     adminConfig: ['empire-mcp', 'admin', 'config'] as const,
     adminOverview: ['empire-mcp', 'admin', 'overview'] as const,
@@ -190,6 +191,16 @@ export function unwrapList<T>(body: unknown): T[] {
         return (body as { data: T[] }).data;
     }
     return [];
+}
+
+/** GET /messages: the `messages` lang group for the user's language over English, flat dotted keys. */
+export interface MessagesResponse {
+    locale: string;
+    messages: Record<string, string>;
+}
+
+export async function getMessages(): Promise<MessagesResponse> {
+    return (await http.get<MessagesResponse>(`${base}/messages`)).data;
 }
 
 export async function getState(): Promise<McpState> {

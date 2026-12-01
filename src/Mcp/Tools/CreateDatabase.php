@@ -32,6 +32,7 @@ class CreateDatabase extends BaseTool
             'user' => $d['username'] ?? '',
             'password' => $d['relationships']['password']['attributes']['password'] ?? $this->out($ctx, 'see_list'),
         ]);
+        $text .= "\n" . $this->out($ctx, 'warning');
         $note = trim((string) $this->limit($ctx, 'database_host_note', ''));
 
         return $note !== '' ? $text . "\n" . $note : $text;

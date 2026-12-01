@@ -1,3 +1,4 @@
+import { useMessages } from '../messages';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -8,7 +9,6 @@ import {
     Spinner,
     toast,
     httpErrorToHuman,
-    useExtensionTranslation,
     usePanelLocation,
     type ScreenComponentProps,
 } from '@pterodactyl/sdk';
@@ -33,7 +33,7 @@ export function summarize(
 }
 
 export default function AuthorizeScreen({ data }: ScreenComponentProps) {
-    const { t } = useExtensionTranslation('messages');
+    const { t, ready } = useMessages();
     const location = usePanelLocation();
     const id = data?.params?.request ?? location.params.request ?? '';
     const [finished, setFinished] = useState(false);
@@ -58,6 +58,14 @@ export default function AuthorizeScreen({ data }: ScreenComponentProps) {
         },
         onError: (error) => toast.error(httpErrorToHuman(error)),
     });
+
+    if (!ready) {
+        return (
+            <PageContentBlock>
+                <Spinner centered />
+            </PageContentBlock>
+        );
+    }
 
     const busy = answer.isPending || finished;
     const canApprove = request.data?.can_approve === true && request.data.allowed;

@@ -17,11 +17,13 @@ class ListBackups extends BaseTool
         $lines = [];
         foreach (($r['data'] ?? []) as $item) {
             $b = $item['attributes'] ?? [];
+            // While the backup runs the panel reports is_successful=false with no completed_at: that is "in progress".
+            $done = ! empty($b['completed_at']);
             $lines[] = '• ' . ($b['name'] ?? '') . ' — UUID ' . ($b['uuid'] ?? '') . ' — '
-                . (! empty($b['completed_at']) ? $this->size($b['bytes'] ?? 0) : $this->out($ctx, 'in_progress'))
+                . ($done ? $this->size($b['bytes'] ?? 0) : $this->out($ctx, 'in_progress'))
                 . ' — ' . $this->date($b['created_at'] ?? null)
                 . (! empty($b['is_locked']) ? ' — ' . $this->out($ctx, 'locked') : '')
-                . (($b['is_successful'] ?? null) === false ? ' — ' . $this->out($ctx, 'failed') : '');
+                . ($done && ($b['is_successful'] ?? null) === false ? ' — ' . $this->out($ctx, 'failed') : '');
         }
 
         return $lines ? $this->untrusted($ctx, implode("\n", $lines)) : $this->out($ctx, 'none');

@@ -7,7 +7,7 @@ Desktop, Cursor, VS Code, Codex e outros) aos servidores de jogo que já podem u
 
 > English: [../README.md](../README.md)
 
-**Estado:** `0.1.0`, em desenvolvimento. Ainda não use em produção.
+**Estado:** `0.1.1`, em desenvolvimento. Ainda não use em produção.
 
 ## Como funciona (para usuários)
 

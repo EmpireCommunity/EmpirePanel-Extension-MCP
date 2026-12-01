@@ -1,5 +1,6 @@
+import { useMessages } from '../messages';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, PageContentBlock, PageHeading, Spinner, useExtensionTranslation } from '@pterodactyl/sdk';
+import { Alert, PageContentBlock, PageHeading, Spinner } from '@pterodactyl/sdk';
 import { getState, keys } from '../api';
 import AuditCard from '../components/AuditCard';
 import ConnectCard from '../components/ConnectCard';
@@ -8,8 +9,16 @@ import PermsCard from '../components/PermsCard';
 import ToolsCard from '../components/ToolsCard';
 
 export default function AccountScreen() {
-    const { t } = useExtensionTranslation('messages');
+    const { t, ready } = useMessages();
     const state = useQuery({ queryKey: keys.state, queryFn: getState });
+
+    if (!ready) {
+        return (
+            <PageContentBlock>
+                <Spinner centered />
+            </PageContentBlock>
+        );
+    }
 
     return (
         <PageContentBlock title={t('account.title')}>

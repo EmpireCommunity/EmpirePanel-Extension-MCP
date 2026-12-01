@@ -14,7 +14,7 @@ use EmpireMcp\Mcp\ToolException;
  * They talk to the panel's Application API (`/api/application/...`) with the root admin's own key through
  * `$ctx->application()`; they never touch panel models or services. Servers are addressed by numeric id,
  * 8-character identifier or UUID (`usesServer()` is false, the tools declare their own `server` parameter).
- * All texts live in resources/lang/{en,pt_BR}/tools_admin.php: `<tool>.{description,params.*,confirm,out.*}`,
+ * All texts live in resources/lang/{en,pt}/tools_admin.php: `<tool>.{description,params.*,confirm,out.*}`,
  * `errors.*` and `labels.*`.
  *
  * Never print secrets here: node daemon tokens and user passwords are not part of any output.

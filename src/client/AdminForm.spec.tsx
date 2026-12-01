@@ -32,6 +32,7 @@ const config = {
 const saved: AdminConfig[] = [];
 vi.mock('./api', async (importOriginal) => ({
     ...(await importOriginal<typeof import('./api')>()),
+    getMessages: async () => (await import('./testMessages')).identityMessages(),
     getAdminConfig: async () => config,
     saveAdminConfig: async (value: AdminConfig) => {
         saved.push(value);

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/state', [\EmpireMcp\Http\Controllers\AccountPrefsController::class, 'state'])->name('state');
 Route::put('/prefs', [\EmpireMcp\Http\Controllers\AccountPrefsController::class, 'update'])->name('prefs');
 Route::get('/audit', [\EmpireMcp\Http\Controllers\AccountAuditController::class, 'index'])->name('audit');
+Route::get('/messages', [\EmpireMcp\Http\Controllers\AccountMessagesController::class, 'index'])->name('messages');
 // <<< core
 
 // >>> oauth

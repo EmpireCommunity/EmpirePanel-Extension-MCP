@@ -124,7 +124,7 @@ namespace {
     $check(count($found) === 12 && ! array_diff_key($expected, $found) && ! array_diff_key($found, $expected), 'the 12 admin tool classes exist: '.implode(',', array_keys($found)));
 
     $en = require $root.'/resources/lang/en/tools_admin.php';
-    $pt = require $root.'/resources/lang/pt_BR/tools_admin.php';
+    $pt = require $root.'/resources/lang/pt/tools_admin.php';
     $flat = function (array $a, string $p = '') use (&$flat): array {
         $o = [];
         foreach ($a as $k => $v) {
@@ -136,7 +136,7 @@ namespace {
     $fen = $flat($en);
     $fpt = $flat($pt);
     $diff = array_keys(array_diff_key($fen, $fpt) + array_diff_key($fpt, $fen));
-    $check($diff === [], 'en and pt_BR tools_admin.php have the same keys: '.implode(',', $diff));
+    $check($diff === [], 'en and pt tools_admin.php have the same keys: '.implode(',', $diff));
     foreach ($fen as $k => $v) {
         preg_match_all('/:([a-z_]+)/', (string) $v, $a);
         preg_match_all('/:([a-z_]+)/', (string) ($fpt[$k] ?? ''), $b);
@@ -144,7 +144,7 @@ namespace {
         $y = array_unique($b[1]);
         sort($x);
         sort($y);
-        $check($x === $y, "same :placeholders in en/pt_BR for $k");
+        $check($x === $y, "same :placeholders in en/pt for $k");
         $check(trim((string) $v) !== '' && trim((string) ($fpt[$k] ?? '')) !== '', "$k is not empty");
     }
 
@@ -165,7 +165,7 @@ namespace {
         foreach (array_keys($t->properties()) as $p) {
             $isServer = $p === 'server';
             $check($isServer || ! empty($en[$name]['params'][$p]), "$name: en param description $p");
-            $check($isServer || ! empty($pt[$name]['params'][$p]), "$name: pt_BR param description $p");
+            $check($isServer || ! empty($pt[$name]['params'][$p]), "$name: pt param description $p");
         }
         $check(! $t->mutates() || ! empty($en[$name]['confirm']), "$name: confirm text");
         if ($t->mutates()) {
@@ -408,11 +408,11 @@ namespace {
     $t->handle(['server' => 5, 'server_name' => 'Survival', 'force' => 'false'], $ctx);
     $check($app->writes()[0]['path'] === 'servers/5', 'delete_server force "false" is not force');
 
-    // ------------------------------------------------------------------ pt_BR output
-    [$ctxPt, $appPt] = $mk(true, 'pt_BR');
+    // ------------------------------------------------------------------ pt output
+    [$ctxPt, $appPt] = $mk(true, 'pt');
     $appPt->handler = fn () => $lst([]);
-    $check(str_contains($tool('AdminListUsers')->handle([], $ctxPt), 'Nenhum usuário'), 'pt_BR output');
-    $check($throws(fn () => $tool('AdminServerInfo')->handle(['server' => '??'], $ctxPt), 'Servidor inválido') === true, 'pt_BR error');
+    $check(str_contains($tool('AdminListUsers')->handle([], $ctxPt), 'Nenhum usuário'), 'pt output');
+    $check($throws(fn () => $tool('AdminServerInfo')->handle(['server' => '??'], $ctxPt), 'Servidor inválido') === true, 'pt error');
 
     echo "\n$checks checks, $failures failures\n";
     exit($failures === 0 ? 0 : 1);

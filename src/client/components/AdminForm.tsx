@@ -1,3 +1,4 @@
+import { useMessages } from '../messages';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,7 +13,6 @@ import {
     TextArea,
     httpErrorToHuman,
     toast,
-    useExtensionTranslation,
 } from '@pterodactyl/sdk';
 import { GROUPS, LEVELS, getAdminConfig, keys, saveAdminConfig, type AccessMode, type AdminConfig } from '../api';
 
@@ -27,7 +27,7 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
 }
 
 export default function AdminForm() {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const queryClient = useQueryClient();
     const config = useQuery({ queryKey: keys.adminConfig, queryFn: getAdminConfig });
     const [form, setForm] = useState<AdminConfig | null>(null);

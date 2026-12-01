@@ -68,7 +68,7 @@ entrypoint does not interfere, mount the repository at `/ext`, and the environme
 | `tests/Tools/admin.php` | The 12 admin tools against a fake Application API (root-only, exact-name delete, egg defaults, no secrets in output) |
 | `tests/OAuth/oauth-flow.php` | Discovery, registration, authorize/consent, tokens, refresh rotation, revocation, limits, `iss`, `resource`, e-mail notice |
 | `tests/OAuth/discovery.php` | The five root `/.well-known` routes on the real panel router, ahead of the SPA catch-all, with and without `route:cache` |
-| `tests/lang.php` | `en` and `pt_BR` have identical keys and placeholders in every group; every key the frontend uses exists |
+| `tests/lang.php` | `en` and `pt` have identical keys and placeholders in every group; every key the frontend uses exists; `src/client/fallback.en.json` equals the English messages (`--write-fallback` regenerates it) |
 | `tests/Integration/boot.php` | Boots the real panel, loads the extension through the panel's own provider loader, checks that the routes exist, that `POST /mcp` without a bearer answers 401 with `WWW-Authenticate`, and the JSON shapes the frontend reads. Uses `dist/` when built, else a placeholder entry file |
 
 ```sh
@@ -114,7 +114,7 @@ Source maps are left out of the archive (they can embed the sources).
 Copy the `.pteroext` to the panel host, then:
 
 ```sh
-php artisan p:extension:install empire-mcp-0.1.0.pteroext --enable
+php artisan p:extension:install empire-mcp-0.1.1.pteroext --enable
 ```
 
 `--enable` runs the extension's migrations. Alternatively, upload the archive in **Admin -> Extensions** and enable it
@@ -123,6 +123,17 @@ there. Use `--replace` (or the Admin screen) to upgrade an installed copy. After
 
 For development against a live panel, `php artisan p:extension:dev <path-to-this-repo> --enable` builds and links the
 source package directly.
+
+## Translations and the upstream locale bug
+
+Lang directories are two-letter (`resources/lang/en`, `resources/lang/pt`): the panel only accepts locales matching
+`/^[a-z][a-z]$/` (`LocaleRequest`). Upstream bug (v2.0.0-beta.4, still present on `2.0-develop`): the panel frontend
+(`resources/scripts/i18n.ts`, i18next with `fallbackLng: 'en'`) requests `/locales/locale.json?locale=pt+en&namespace=...`
+for any non-English user, which fails that validation (302), so `useExtensionTranslation` returns raw keys; English users
+send `locale=en` and are fine. The extension therefore does not use that loader: the frontend gets its strings from
+`GET /api/client/extensions/empire-mcp/messages` (`src/client/messages.ts`) with a bundled English fallback. After editing
+`resources/lang/en/messages.php`, run `php tests/lang.php --write-fallback` (in the panel image, see above) to refresh
+`src/client/fallback.en.json`.
 
 ## Continuous integration
 

@@ -1,10 +1,11 @@
+import { useMessages } from '../messages';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Dialog, Input, Spinner, fromNow, httpErrorToHuman, toast, useExtensionTranslation } from '@pterodactyl/sdk';
+import { Button, Card, Dialog, Input, Spinner, fromNow, httpErrorToHuman, toast } from '@pterodactyl/sdk';
 import { deleteAdminConnection, getAdminConnections, type AdminConnection } from '../api';
 
 export default function AdminConnections() {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const queryClient = useQueryClient();
     const [page, setPage] = useState(1);
     const [filter, setFilter] = useState('');

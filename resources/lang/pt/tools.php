@@ -26,6 +26,8 @@ return [
     'errors' => [
         'empty' => ':what vazio.',
         'bad_action' => 'Ação inválida.',
+        'bad_scope' => 'Escopo inválido: use "mine" ou "all".',
+        'scope_all_root' => 'Só administradores do painel podem listar todos os servidores (escopo "all").',
         'kill_needs_full' => 'Forçar a parada exige o nível de acesso "completo", que não está habilitado para você.',
         'variable' => 'Nome de variável inválido.',
         'image' => 'Imagem Docker inválida.',
@@ -117,9 +119,12 @@ return [
 
     // ===== servidores =====
     'list_servers' => [
-        'description' => 'Lista os servidores da sua conta (dono ou subusuário) que esta conexão pode usar, com ID curto, endereço e limites.',
+        'description' => 'Lista os servidores da sua conta (dono ou subusuário) que esta conexão pode usar, com ID curto, endereço, limites e o tipo do seu acesso (dono, subusuário ou administrador). Com scope "all" (só administradores do painel) lista também os servidores que você só alcança como administrador.',
+        'params' => ['scope' => '"mine" (padrão): servidores dos quais você é dono ou subusuário. "all": todos os servidores do painel (só administradores root).'],
         'out' => [
             'line' => '• :name — ID :id — :address — RAM :ram MB, disco :disk MB, CPU :cpu%',
+            'owner' => 'você é o dono',
+            'admin' => 'acesso de administrador',
             'subuser' => 'você é subusuário',
             'suspended' => 'SUSPENSO',
             'none' => 'Nenhum servidor disponível.',
@@ -138,6 +143,7 @@ return [
             'role' => 'Você é :role:extra',
             'role_owner' => 'dono',
             'role_subuser' => 'subusuário',
+            'role_admin' => 'nem o dono nem subusuário: você tem acesso de administrador',
             'permissions' => 'Permissões: :v',
             'all' => 'todas',
             'your_login' => '<seu login>',
@@ -174,6 +180,7 @@ return [
         'confirm' => 'Ação de energia ":action" no servidor',
         'out' => [
             'done' => 'Pedido enviado: :action. Use server_status em alguns segundos para conferir.',
+            'sent' => 'Pedido enviado: :action.',
             'state_reached' => 'Estado alcançado: :state (após :s s).',
             'state_timeout' => 'Estado não alcançado em :s s (último visto: :state).',
             'line_seen' => 'A linha esperada do console apareceu após :s s:',
@@ -283,7 +290,7 @@ return [
     'upload_file_url' => [
         'description' => 'Dá ao usuário um link assinado para enviar arquivos grandes (modpacks, mundos) direto do PC dele para o node do servidor, com comandos prontos. O link é um segredo válido por 15 minutos: mostre só ao usuário. Confira o resultado depois com list_files.',
         'params' => ['directory' => 'Pasta de destino do envio (padrão /)'],
-        'out' => ['link' => "Link de envio para :dir (válido por 15 minutos; quem o tiver pode enviar arquivos a este servidor, então não compartilhe; vale o limite de upload do node; arquivos com o mesmo nome são substituídos).\n\nLinux/macOS:\n:curl\n\nWindows PowerShell:\n:powershell\n\nTroque o caminho de exemplo pelo do arquivo real. Repita -F files=@... para vários arquivos."],
+        'out' => ['link' => "Link de envio para :dir (válido por 15 minutos; quem o tiver pode enviar arquivos a este servidor, então não compartilhe; vale o limite de upload do node, e um proxy na frente do node pode limitar cada arquivo ainda mais, por exemplo 100 MB por arquivo atrás da Cloudflare: para arquivos maiores use SFTP; arquivos com o mesmo nome são substituídos).\n\nLinux/macOS:\n:curl\n\nWindows PowerShell:\n:powershell\n\nTroque o caminho de exemplo pelo do arquivo real. Repita -F files=@... para vários arquivos."],
     ],
     'create_folder' => [
         'description' => 'Cria uma pasta.',
@@ -386,13 +393,13 @@ return [
         'description' => 'Cria um banco de dados MySQL/MariaDB para o servidor.',
         'params' => ['name' => 'Nome (letras, números, _ -)', 'remote' => 'IP/host que pode conectar (padrão % = qualquer)'],
         'confirm' => 'Criar o banco :name',
-        'out' => ['done' => 'Banco criado: :name — :host — usuário :user — senha :password', 'see_list' => '(veja list_databases)'],
+        'out' => ['done' => 'Banco criado: :name — :host — usuário :user — senha :password', 'see_list' => '(veja list_databases)', 'warning' => 'Mantenha esta senha em sigilo: não cole em nenhum outro lugar.'],
     ],
     'rotate_database_password' => [
         'description' => 'Gera uma senha nova para o banco (o que usa a senha antiga para de conectar).',
         'params' => ['database' => 'ID do banco (veja list_databases)'],
         'confirm' => 'Trocar a senha do banco :database',
-        'out' => ['done' => 'Senha nova: :password', 'see_list' => '(veja list_databases)'],
+        'out' => ['done' => 'Senha nova: :password', 'see_list' => '(veja list_databases)', 'warning' => 'Mantenha esta senha em sigilo: não cole em nenhum outro lugar.'],
     ],
     'delete_database' => [
         'description' => 'APAGA um banco de dados e todos os dados dele (não tem como desfazer).',

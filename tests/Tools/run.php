@@ -181,7 +181,7 @@ namespace {
     $check(array_keys($tools) !== [] && ! array_diff(array_keys($expected), array_keys($tools)) && ! array_diff(array_keys($tools), array_keys($expected)), 'tool names match the SPEC table');
 
     $en = require $root . '/resources/lang/en/tools.php';
-    $pt = require $root . '/resources/lang/pt_BR/tools.php';
+    $pt = require $root . '/resources/lang/pt/tools.php';
     $keys = function (array $a, string $p = '') use (&$keys): array {
         $o = [];
         foreach ($a as $k => $v) {
@@ -190,7 +190,7 @@ namespace {
 
         return $o;
     };
-    $check($keys($en) === array_values(array_intersect($keys($en), $keys($pt))) && count($keys($en)) === count($keys($pt)), 'en and pt_BR tools.php have the same keys: missing in pt ' . implode(',', array_diff($keys($en), $keys($pt))) . ' extra in pt ' . implode(',', array_diff($keys($pt), $keys($en))));
+    $check($keys($en) === array_values(array_intersect($keys($en), $keys($pt))) && count($keys($en)) === count($keys($pt)), 'en and pt tools.php have the same keys: missing in pt ' . implode(',', array_diff($keys($en), $keys($pt))) . ' extra in pt ' . implode(',', array_diff($keys($pt), $keys($en))));
 
     foreach ($tools as $name => [$t, $file]) {
         [$g, $l, $m, $u] = $expected[$name];
@@ -200,7 +200,7 @@ namespace {
         foreach ($t->required() as $r) {
             $check(isset($t->properties()[$r]), "$name: required param $r is declared");
         }
-        foreach (['en' => $en, 'pt_BR' => $pt] as $loc => $lang) {
+        foreach (['en' => $en, 'pt' => $pt] as $loc => $lang) {
             $check(! empty($lang[$name]['description']), "$name: $loc description");
             if ($m) {
                 $check(! empty($lang[$name]['confirm']), "$name: $loc confirm");
@@ -215,7 +215,7 @@ namespace {
         preg_match_all('/->out\(\$ctx,\s*(?:[^\'"]*\?\s*)?\'([a-z_]+)\'(?:\s*:\s*\'([a-z_]+)\')?/', $src, $mm);
         foreach (array_filter(array_merge($mm[1], $mm[2])) as $k) {
             $check(isset($en[$name]['out'][$k]), "$name: out key '$k' exists in en");
-            $check(isset($pt[$name]['out'][$k]), "$name: out key '$k' exists in pt_BR");
+            $check(isset($pt[$name]['out'][$k]), "$name: out key '$k' exists in pt");
         }
         preg_match_all('/->(?:fail)\(\$ctx,\s*\'([a-z_]+)\'/', $src, $fm);
         foreach ($fm[1] as $k) {
@@ -247,9 +247,9 @@ namespace {
     $pol->servers = null;
     $out = $tool('ListServers')->handle([], $ctx);
     $check(str_contains($out, 'Two') && str_contains($out, 'you are a subuser'), 'list_servers shows subuser flag');
-    [$ctxPt] = $mk('read', null, [], 'pt_BR');
+    [$ctxPt] = $mk('read', null, [], 'pt');
     $ctxPt->api->responses['GET '] = $api->responses['GET '];
-    $check(str_contains($tool('ListServers')->handle([], $ctxPt), 'você é subusuário'), 'list_servers pt_BR output');
+    $check(str_contains($tool('ListServers')->handle([], $ctxPt), 'você é subusuário'), 'list_servers pt output');
 
     // server_details: SFTP override with and without port
     [$ctx, $api] = $mk('read', null, ['sftp_host' => 'play.example.org']);
@@ -397,7 +397,64 @@ namespace {
     $check($tool('ListPermissions')->handle([], $ctx) === 'control: control.console, control.start', 'list_permissions output');
     $api->responses['GET servers/abcd1234/activity'] = ['data' => [['attributes' => ['timestamp' => '2026-12-01T10:00:00+00:00', 'event' => 'server:power.start', 'is_api' => false, 'relationships' => ['actor' => ['attributes' => ['username' => 'bob']]], 'properties' => ['x' => 1]]]]];
     $out = $tool('ServerActivity')->handle(['count' => 500], $ctx);
-    $check($api->last()['query'] === ['per_page' => 100, 'include' => 'actor'] && str_contains($out, 'bob') && str_contains($out, 'server:power.start'),'server_activity output: ' . $out);
+    $check($api->last()['query'] === ['per_page' => 100, 'include' => 'actor', 'sort' => '-timestamp'] && str_contains($out, 'bob') && str_contains($out, 'server:power.start'), 'server_activity asks for the newest first: ' . $out);
+
+    // ---- 0.1.1 fixes
+    // F1: list_servers scopes and access marks; server_details admin access
+    [$ctx, $api] = $mk('read');
+    $api->responses['GET '] = function (array $q) {
+        $item = fn (string $id, bool $owner) => ['attributes' => ['identifier' => $id, 'name' => "S$id", 'limits' => [], 'server_owner' => $owner]];
+
+        return ['data' => ($q['type'] ?? null) === 'admin-all'
+            ? [$item('aaaaaaaa', true), $item('bbbbbbbb', false), $item('cccccccc', false)]
+            : [$item('aaaaaaaa', true), $item('bbbbbbbb', false)]];
+    };
+    $out = $tool('ListServers')->handle([], $ctx);
+    $check(str_contains($out, 'Saaaaaaaa') && str_contains($out, 'you are the owner') && str_contains($out, 'you are a subuser') && ! str_contains($out, 'Scccccccc') && ! str_contains($out, 'administrator access'), 'list_servers default = mine, marks owner and subuser: ' . $out);
+    $check(! in_array('admin-all', array_map(fn ($c) => $c['query']['type'] ?? null, $api->calls), true), 'list_servers default never asks for admin-all');
+    $check($throws(fn () => $tool('ListServers')->handle(['scope' => 'all'], $ctx), 'administrators') === true, 'list_servers scope=all is refused for a non-root user');
+    $check($throws(fn () => $tool('ListServers')->handle(['scope' => 'x'], $ctx), 'Invalid scope') === true, 'list_servers rejects an unknown scope');
+    $ctx->user->root_admin = true;
+    $out = $tool('ListServers')->handle(['scope' => 'all'], $ctx);
+    $check(str_contains($out, 'Scccccccc') && str_contains($out, 'administrator access') && substr_count($out, 'administrator access') === 1 && str_contains($out, 'you are a subuser') && str_contains($out, 'you are the owner'), 'list_servers scope=all adds admin-only servers and marks them: ' . $out);
+    $check($api->last()['query']['type'] === 'admin-all', 'list_servers scope=all uses type=admin-all');
+    [$ctx, $api] = $mk('read');
+    $api->responses['GET servers/abcd1234'] = ['attributes' => ['name' => 'M', 'server_owner' => false, 'identifier' => 'abcd1234', 'limits' => [], 'feature_limits' => [], 'sftp_details' => ['ip' => 'h', 'port' => 2022]], 'meta' => ['user_permissions' => ['*']]];
+    $api->responses['GET account'] = ['attributes' => ['username' => 'bob']];
+    $out = $tool('ServerDetails')->handle([], $ctx);
+    $check(str_contains($out, 'you have administrator access') && ! str_contains($out, 'You are a subuser'), 'server_details: non-owner with * is administrator access: ' . $out);
+    $api->responses['GET servers/abcd1234']['meta']['user_permissions'] = ['control.start', 'file.read'];
+    $check(str_contains($tool('ServerDetails')->handle([], $ctx), 'You are a subuser') && ! str_contains($tool('ServerDetails')->handle([], $ctx), 'administrator access'), 'server_details: explicit permissions = subuser');
+
+    // F2: a running backup is "in progress", never FAILED
+    $api->responses['GET servers/abcd1234/backups'] = ['data' => [
+        ['attributes' => ['name' => 'run', 'uuid' => 'u1', 'is_successful' => false, 'completed_at' => null, 'bytes' => 0, 'created_at' => '2026-12-01T10:00:00+00:00']],
+        ['attributes' => ['name' => 'bad', 'uuid' => 'u2', 'is_successful' => false, 'completed_at' => '2026-12-01T10:05:00+00:00', 'bytes' => 0, 'created_at' => '2026-12-01T10:00:00+00:00']],
+        ['attributes' => ['name' => 'ok', 'uuid' => 'u3', 'is_successful' => true, 'completed_at' => '2026-12-01T10:05:00+00:00', 'bytes' => 2048, 'created_at' => '2026-12-01T10:00:00+00:00']],
+    ]];
+    $out = $tool('ListBackups')->handle([], $ctx);
+    $lines = array_values(array_filter(explode("\n", $out), fn ($l) => str_starts_with($l, '•')));
+    $check(count($lines) === 3 && str_contains($lines[0], 'in progress') && ! str_contains($lines[0], 'FAILED') && str_contains($lines[1], 'FAILED') && str_contains($lines[2], '2.0 KB') && ! str_contains($lines[2], 'FAILED'), 'list_backups: in progress / failed only when completed / ok: ' . $out);
+
+    // F4: password output carries a warning
+    [$ctx, $api] = $mk('standard');
+    $api->responses['POST servers/abcd1234/databases/Ab12/rotate-password'] = ['attributes' => ['relationships' => ['password' => ['attributes' => ['password' => 'pw2']]]]];
+    $out = $tool('RotateDatabasePassword')->handle(['database' => 'Ab12'], $ctx);
+    $check(str_contains($out, 'pw2') && str_contains($out, 'do not paste it anywhere else'), 'rotate_database_password warns about the password: ' . $out);
+    $api->responses['POST servers/abcd1234/databases'] = ['attributes' => ['name' => 'db', 'host' => ['address' => 'h', 'port' => 1], 'username' => 'u', 'relationships' => ['password' => ['attributes' => ['password' => 'pw']]]]];
+    $check(str_contains($tool('CreateDatabase')->handle(['name' => 'db'], $ctx), 'do not paste it anywhere else'), 'create_database warns about the password');
+
+    // small: list_files sizes under 1 KB in bytes; upload note
+    $api->responses['GET servers/abcd1234/files/list'] = ['data' => [
+        ['attributes' => ['name' => 'a.txt', 'is_file' => true, 'size' => 512, 'modified_at' => '2026-12-01T10:00:00+00:00', 'mode' => '-rw-r--r--']],
+        ['attributes' => ['name' => 'e.txt', 'is_file' => true, 'size' => 0, 'modified_at' => '2026-12-01T10:00:00+00:00', 'mode' => '-rw-r--r--']],
+        ['attributes' => ['name' => 'b.bin', 'is_file' => true, 'size' => 1536, 'modified_at' => '2026-12-01T10:00:00+00:00', 'mode' => '-rw-r--r--']],
+    ]];
+    $out = $tool('ListFiles')->handle([], $ctx);
+    $check(str_contains($out, 'a.txt (512 B)') && str_contains($out, 'e.txt (0 B)') && str_contains($out, 'b.bin (1.5 KB)'), 'list_files shows small sizes in bytes: ' . $out);
+    $api->responses['GET servers/abcd1234/files/upload'] = ['attributes' => ['url' => 'https://node.test/upload/file?token=T']];
+    $out = $tool('UploadFileUrl')->handle([], $ctx);
+    $check(str_contains($out, '100 MB per file') && str_contains($out, 'SFTP'), 'upload_file_url mentions the proxy limit and SFTP: ' . $out);
 
 
     // ================================================================== wave 2: console, files, archives
@@ -501,6 +558,7 @@ namespace {
     $api->responses['GET servers/abcd1234/resources'] = $seq(['running', 'running', 'offline', 'starting', 'running'], 'state');
     $out = $tool('Power')->handle(['action' => 'restart', 'wait_for' => 'running'], $ctx);
     $check($post($api, '/power')[0]['json'] === ['signal' => 'restart'] && str_contains($out, 'State reached: running'), 'power restart waits for running after going down: ' . $out);
+    $check(! str_contains($out, 'server_status') && str_contains($out, 'Request sent: restart.'), 'power with wait_for does not tell the user to check later: ' . $out);
     [$ctx, $api] = $mk('standard');
     $api->responses['GET servers/abcd1234/resources'] = $seq(['starting'], 'state');
     $before = $vnow;

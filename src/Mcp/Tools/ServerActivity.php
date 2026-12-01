@@ -14,7 +14,7 @@ class ServerActivity extends BaseTool
     public function handle(array $args, ToolContext $ctx): string
     {
         $n = min(max((int) ($args['count'] ?? 0) ?: 25, 1), 100);
-        $r = $ctx->api->get($this->sv($ctx) . '/activity', ['per_page' => $n, 'include' => 'actor']);
+        $r = $ctx->api->get($this->sv($ctx) . '/activity', ['per_page' => $n, 'include' => 'actor', 'sort' => '-timestamp']);
         $lines = [];
         foreach (($r['data'] ?? []) as $item) {
             $x = $item['attributes'] ?? [];

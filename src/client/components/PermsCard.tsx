@@ -1,6 +1,7 @@
+import { useMessages } from '../messages';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Label, Select, Switch, httpErrorToHuman, toast, useExtensionTranslation } from '@pterodactyl/sdk';
+import { Button, Card, Label, Select, Switch, httpErrorToHuman, toast } from '@pterodactyl/sdk';
 import { GROUPS, LEVELS, keys, savePrefs, type Level, type McpState, type Prefs } from '../api';
 import { withSelection } from '../serverSelection';
 import ServerPicker from './ServerPicker';
@@ -18,7 +19,7 @@ function samePrefs(a: Prefs, b: Prefs): boolean {
 }
 
 export default function PermsCard({ state }: { state: McpState }) {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const queryClient = useQueryClient();
     const [draft, setDraft] = useState<Prefs>(state.prefs);
 

@@ -28,6 +28,8 @@ return [
     'errors' => [
         'empty' => ':what is empty.',
         'bad_action' => 'Invalid action.',
+        'bad_scope' => 'Invalid scope: use "mine" or "all".',
+        'scope_all_root' => 'Only panel administrators can list all servers (scope "all").',
         'kill_needs_full' => 'Killing a server requires the "full" access level, which is not enabled for you.',
         'variable' => 'Invalid variable name.',
         'image' => 'Invalid Docker image.',
@@ -119,9 +121,12 @@ return [
 
     // ===== servers =====
     'list_servers' => [
-        'description' => 'Lists the servers of your account (owner or subuser) that this connection may use, with short ID, address and limits.',
+        'description' => 'Lists the servers of your account (owner or subuser) that this connection may use, with short ID, address, limits and how you have access (owner, subuser or administrator). With scope "all" (panel administrators only) it also lists servers you reach only as an administrator.',
+        'params' => ['scope' => '"mine" (default): servers you own or are a subuser of. "all": every server of the panel (root administrators only).'],
         'out' => [
             'line' => '• :name — ID :id — :address — RAM :ram MB, disk :disk MB, CPU :cpu%',
+            'owner' => 'you are the owner',
+            'admin' => 'administrator access',
             'subuser' => 'you are a subuser',
             'suspended' => 'SUSPENDED',
             'none' => 'No servers available.',
@@ -140,6 +145,7 @@ return [
             'role' => 'You are :role:extra',
             'role_owner' => 'the owner',
             'role_subuser' => 'a subuser',
+            'role_admin' => 'neither the owner nor a subuser: you have administrator access',
             'permissions' => 'Permissions: :v',
             'all' => 'all',
             'your_login' => '<your login>',
@@ -176,6 +182,7 @@ return [
         'confirm' => 'Power action ":action" on the server',
         'out' => [
             'done' => 'Request sent: :action. Use server_status in a few seconds to check.',
+            'sent' => 'Request sent: :action.',
             'state_reached' => 'State reached: :state (after :s s).',
             'state_timeout' => 'State not reached within :s s (last seen: :state).',
             'line_seen' => 'The expected console line appeared after :s s:',
@@ -285,7 +292,7 @@ return [
     'upload_file_url' => [
         'description' => 'Gives the user a signed link to upload big files (modpacks, worlds) straight from their PC to the server node, plus ready-to-run commands. The link is a secret valid for 15 minutes: only show it to the user. Check the result afterwards with list_files.',
         'params' => ['directory' => 'Folder to upload into (default /)'],
-        'out' => ['link' => "Upload link for :dir (valid for 15 minutes; anyone holding it can upload to this server, so do not share it; the node's upload size limit applies; files with the same name are replaced).\n\nLinux/macOS:\n:curl\n\nWindows PowerShell:\n:powershell\n\nPut the real file path in place of the example. Repeat -F files=@... for several files."],
+        'out' => ['link' => "Upload link for :dir (valid for 15 minutes; anyone holding it can upload to this server, so do not share it; the node's upload size limit applies, and a proxy in front of the node may cap each file even lower, for example 100 MB per file behind Cloudflare: use SFTP for bigger files; files with the same name are replaced).\n\nLinux/macOS:\n:curl\n\nWindows PowerShell:\n:powershell\n\nPut the real file path in place of the example. Repeat -F files=@... for several files."],
     ],
     'create_folder' => [
         'description' => 'Creates a folder.',
@@ -388,13 +395,13 @@ return [
         'description' => 'Creates a MySQL/MariaDB database for the server.',
         'params' => ['name' => 'Name (letters, digits, _ -)', 'remote' => 'IP/host allowed to connect (default % = any)'],
         'confirm' => 'Create the database :name',
-        'out' => ['done' => 'Database created: :name — :host — user :user — password :password', 'see_list' => '(see list_databases)'],
+        'out' => ['done' => 'Database created: :name — :host — user :user — password :password', 'see_list' => '(see list_databases)', 'warning' => 'Keep this password private: do not paste it anywhere else.'],
     ],
     'rotate_database_password' => [
         'description' => 'Generates a new database password (whatever uses the old one stops connecting).',
         'params' => ['database' => 'Database ID (see list_databases)'],
         'confirm' => 'Rotate the password of database :database',
-        'out' => ['done' => 'New password: :password', 'see_list' => '(see list_databases)'],
+        'out' => ['done' => 'New password: :password', 'see_list' => '(see list_databases)', 'warning' => 'Keep this password private: do not paste it anywhere else.'],
     ],
     'delete_database' => [
         'description' => 'DELETES a database and all of its data (cannot be undone).',

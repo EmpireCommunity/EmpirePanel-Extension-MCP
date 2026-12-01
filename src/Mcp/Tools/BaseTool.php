@@ -11,7 +11,7 @@ use EmpireMcp\Mcp\Tools\Lib\LibException;
  * Shared helpers for every tool: translation, JSON-schema property builders,
  * input validation (ported 1:1 from the stdio MCP) and output formatting.
  *
- * All user-facing text lives in resources/lang/{en,pt_BR}/tools.php under
+ * All user-facing text lives in resources/lang/{en,pt}/tools.php under
  * `tools.<tool name>.{description,params.*,confirm,out.*}`, `tools.errors.*`,
  * `tools.labels.*` and `tools.common.*`.
  */
@@ -214,6 +214,9 @@ abstract class BaseTool extends Tool
     protected function size($bytes): string
     {
         $b = (float) ($bytes ?? 0);
+        if ($b < 1024) {
+            return sprintf('%d B', (int) $b);
+        }
 
         return $b < 1048576 ? sprintf('%.1f KB', $b / 1024) : sprintf('%.1f MB', $b / 1048576);
     }

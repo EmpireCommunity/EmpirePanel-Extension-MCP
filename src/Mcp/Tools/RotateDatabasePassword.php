@@ -24,6 +24,6 @@ class RotateDatabasePassword extends BaseTool
 
         return $this->out($ctx, 'done', [
             'password' => $r['attributes']['relationships']['password']['attributes']['password'] ?? $this->out($ctx, 'see_list'),
-        ]);
+        ]) . "\n" . $this->out($ctx, 'warning');
     }
 }

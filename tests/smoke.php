@@ -198,18 +198,21 @@ class_alias(Illuminate\Support\Facades\DB::class, 'DB');
 $store = new MemSettings;
 $settings = new Settings($store);
 $app->instance(Settings::class, $settings);
-$admin = makeUser(1, 'leo', true, 'pt_BR');
+$admin = makeUser(1, 'leo', true, 'pt');
 $bob = makeUser(2, 'bob', false, 'en');
 
 // ------------------------------------------------------------------ Locale
 
-same('locale pt_BR', 'pt_BR', Locale::resolve('pt_BR'));
-same('locale pt-br', 'pt_BR', Locale::resolve('pt-br'));
-same('locale pt', 'pt_BR', Locale::resolve('pt'));
+same('locale pt', 'pt', Locale::resolve('pt'));
+same('locale pt-br', 'pt', Locale::resolve('pt-br'));
+same('locale pt_BR', 'pt', Locale::resolve('pt_BR'));
+same('locale pt_PT', 'pt', Locale::resolve('pt_PT'));
+same('locale en-GB', 'en', Locale::resolve('en-GB'));
+same('locale de_DE falls back', 'en', Locale::resolve('de_DE'));
 same('locale en', 'en', Locale::resolve('en'));
 same('locale de falls back', 'en', Locale::resolve('de'));
 same('locale null', 'en', Locale::resolve(null));
-same('translate pt', 'Nome', Locale::t('validation.label_name', [], 'pt_BR'));
+same('translate pt', 'Nome', Locale::t('validation.label_name', [], 'pt'));
 
 // ------------------------------------------------------------------ Settings
 
@@ -270,7 +273,7 @@ $settings->update(['max_level' => 'full', 'access_mode' => 'admins', 'enabled_gr
 // ------------------------------------------------------------------ Policy
 
 $settings->savePrefs($bob, ['all_servers' => true, 'servers' => [], 'level' => 'standard', 'groups' => Settings::GROUPS, 'enabled' => true]);
-$pAdmin = new Policy($admin, $settings, 'pt_BR');
+$pAdmin = new Policy($admin, $settings, 'pt');
 $pBob = new Policy($bob, $settings, 'en');
 same('admin allowed in admins mode', null, $pAdmin->denial());
 same('non-admin denied in admins mode', 'The AI agent integration is currently limited to administrators.', $pBob->denial());
@@ -281,7 +284,7 @@ same('listed: unlisted non-admin is refused', true, (new Policy(makeUser(90, 'ca
 $settings->update(['access_mode' => 'all']);
 same('all mode', null, (new Policy($bob, $settings))->denial());
 $settings->update(['enabled' => false]);
-same('global off (pt)', 'A integração com agentes de IA está desligada neste painel.', (new Policy($admin, $settings, 'pt_BR'))->denial());
+same('global off (pt)', 'A integração com agentes de IA está desligada neste painel.', (new Policy($admin, $settings, 'pt'))->denial());
 $settings->update(['enabled' => true]);
 $settings->savePrefs($bob, ['enabled' => false]);
 same('user switch off', 'You turned off the AI agent integration for your account.', (new Policy($bob, $settings))->denial());
@@ -342,9 +345,9 @@ throws('client path //', fn () => $api->get('servers//x'), 'outside');
 throws('client path %2e%2e', fn () => $api->get('servers/%2e%2e/x'), 'outside');
 throws('client path query smuggling', fn () => $api->get('servers/x?admin=1'), 'outside');
 throws('client path backslash', fn () => $api->get('servers\\x'), 'outside');
-$dead = new PanelClient('ptlc_x', 'http://127.0.0.1:1', null, 'pt_BR');
+$dead = new PanelClient('ptlc_x', 'http://127.0.0.1:1', null, 'pt');
 throws('client unreachable (pt)', fn () => $dead->get('account'), 'Não foi possível');
-$apiPt = $api->withLocale('pt_BR');
+$apiPt = $api->withLocale('pt');
 throws('client 409 hint (pt)', fn () => $apiPt->get('x/boom'), 'ocupado');
 same('client for(): internal url + host', 'panel.test', $r = (function () use ($settings) {
     $c = PanelClient::for('ptlc_k', $settings);
@@ -361,7 +364,7 @@ $appApi = $api->asApplication();
 same('application client path', '/api/application/servers/5', $appApi->get('servers/5')['path'] ?? null);
 throws('application client path ..', fn () => $appApi->get('servers/../x'), 'outside');
 throws('application client path absolute url', fn () => $appApi->get('http://evil.test/x'), 'outside');
-same('withLocale keeps the application area', '/api/application/x', $appApi->withLocale('pt_BR')->get('x')['path'] ?? null);
+same('withLocale keeps the application area', '/api/application/x', $appApi->withLocale('pt')->get('x')['path'] ?? null);
 $ctxServer = null;
 proc_terminate($proc);
 
@@ -545,7 +548,7 @@ same('schema required', ['server', 'path', 'confirm'], $def['inputSchema']['requ
 same('schema props', ['server', 'path', 'confirm'], array_keys($def['inputSchema']['properties']));
 same('schema additionalProperties', false, $def['inputSchema']['additionalProperties']);
 same('schema destructive', ['destructiveHint' => true], $def['annotations']);
-$def = $registry->definition(new EchoTool, 'pt_BR');
+$def = $registry->definition(new EchoTool, 'pt');
 same('schema read-only', ['readOnlyHint' => true], $def['annotations']);
 check('schema no server param', ! isset($def['inputSchema']['properties']['server']) && ! isset($def['inputSchema']['required']));
 
@@ -563,12 +566,12 @@ $init = rpc($server, $sb, 'initialize', ['protocolVersion' => '2025-03-26']);
 same('initialize echoes version', '2025-03-26', $init['result']['protocolVersion']);
 same('initialize unknown version', '2025-06-18', rpc($server, $sb, 'initialize', ['protocolVersion' => '1999-01-01'])['result']['protocolVersion']);
 same('initialize server name', 'pterodactyl', $init['result']['serverInfo']['name']);
-same('initialize version', '0.1.0', $init['result']['serverInfo']['version']);
+same('initialize version', '0.1.1', $init['result']['serverInfo']['version']);
 same('initialize capabilities', ['tools' => ['listChanged' => false]], $init['result']['capabilities']);
 check('initialize instructions', str_contains($init['result']['instructions'], '"pterodactyl"'));
 $settings->update(['extra_instructions' => 'Be nice.']);
 check('initialize extra instructions', str_ends_with(rpc($server, $sb, 'initialize')['result']['instructions'], 'Be nice.'));
-check('initialize pt instructions', str_contains(rpc($server, sessionFor($admin, $settings, 'pt_BR'), 'initialize')['result']['instructions'], 'Você está conectado'));
+check('initialize pt instructions', str_contains(rpc($server, sessionFor($admin, $settings, 'pt'), 'initialize')['result']['instructions'], 'Você está conectado'));
 same('ping', '{"jsonrpc":"2.0","id":1,"result":{}}', json_encode(rpc($server, $sb, 'ping')));
 same('notification -> null', null, $server->handle(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $sb));
 same('unknown notification -> null', null, $server->handle(['jsonrpc' => '2.0', 'method' => 'foo/bar'], $sb));
@@ -592,8 +595,8 @@ same('missing name -> -32602', -32602, $r['error']['code']);
 $r = rpc($server, $sb, 'tools/call', ['name' => 'list_things', 'arguments' => ['q' => 'hi']]);
 same('call ok', 'echo hi filter=null locale=en', $r['result']['content'][0]['text']);
 check('call ok no isError', ! isset($r['result']['isError']));
-$r = rpc($server, sessionFor($admin, $settings, 'pt_BR'), 'tools/call', ['name' => 'list_things', 'arguments' => []]);
-same('handler runs with the user locale', 'echo  filter=null locale=pt_BR', $r['result']['content'][0]['text']);
+$r = rpc($server, sessionFor($admin, $settings, 'pt'), 'tools/call', ['name' => 'list_things', 'arguments' => []]);
+same('handler runs with the user locale', 'echo  filter=null locale=pt', $r['result']['content'][0]['text']);
 same('locale restored afterwards', 'en', app()->getLocale());
 $r = rpc($server, $sb, 'tools/call', ['name' => 'list_things', 'arguments' => [1, 2]]);
 same('arguments must be an object', true, $r['result']['isError'] ?? false);
@@ -787,7 +790,7 @@ same('state is_root_admin (user)', false, $state['is_root_admin']);
 same('state is_root_admin (root)', true, json_decode($prefs->state(asUser($admin))->getContent(), true)['is_root_admin']);
 same('state prefs keys', ['enabled', 'all_servers', 'servers', 'level', 'groups'], array_keys($state['prefs']));
 $statePt = json_decode($prefs->state(asUser($admin))->getContent(), true);
-check('state prompt (pt_BR)', str_starts_with($statePt['prompt'], 'Adicione um servidor MCP'));
+check('state prompt (pt)', str_starts_with($statePt['prompt'], 'Adicione um servidor MCP'));
 $settings->update(['access_mode' => 'admins']);
 $state = json_decode($prefs->state(asUser($bob))->getContent(), true);
 same('state not allowed', false, $state['allowed']);
@@ -821,7 +824,7 @@ if (glob(dirname(__DIR__).'/src/Mcp/Tools/*.php')) {
     $real = new ToolRegistry;
     $all = $real->all();
     check('real tools: at least the 52 user tools discovered', count($all) >= 52);
-    $adminPolicy = new Policy($admin, $settings, 'pt_BR');
+    $adminPolicy = new Policy($admin, $settings, 'pt');
     $settings->savePrefs($admin, ['level' => 'full', 'groups' => Settings::GROUPS, 'enabled' => true]);
     $defs = $real->definitionsFor(new Policy($admin, $settings, 'en'));
     $nonRoot = count(array_filter($all, static fn (Tool $t): bool => ! $t->rootOnly()));
@@ -843,8 +846,8 @@ if (glob(dirname(__DIR__).'/src/Mcp/Tools/*.php')) {
         }
     }
     same('real tools: definitions well-formed, descriptions translated', [], $badDefs);
-    $pt = $real->definition($all['list_servers'], 'pt_BR');
-    check('real tools: pt_BR description differs', $pt['description'] !== $real->definition($all['list_servers'], 'en')['description']);
+    $pt = $real->definition($all['list_servers'], 'pt');
+    check('real tools: pt description differs', $pt['description'] !== $real->definition($all['list_servers'], 'en')['description']);
     $groups = array_count_values(array_map(static fn (Tool $t): string => $t->group(), $all));
     same('real tools: groups known', [], array_diff(array_keys($groups), Settings::GROUPS));
     same('real tools: every group has a tool', [], array_diff(Settings::GROUPS, array_keys($groups)));
@@ -874,8 +877,8 @@ $flatten = static function (array $a, string $prefix = '') use (&$flatten): arra
     return $out;
 };
 $en = $flatten(require dirname(__DIR__).'/resources/lang/en/errors.php');
-$pt = $flatten(require dirname(__DIR__).'/resources/lang/pt_BR/errors.php');
-same('errors.php: same keys in en and pt_BR', [], array_merge(array_diff_key($en, $pt), array_diff_key($pt, $en)));
+$pt = $flatten(require dirname(__DIR__).'/resources/lang/pt/errors.php');
+same('errors.php: same keys in en and pt', [], array_merge(array_diff_key($en, $pt), array_diff_key($pt, $en)));
 $placeholders = static fn (string $s): array => (preg_match_all('/:[a-z_]+/', $s, $m) ? array_values(array_unique($m[0])) : []);
 $bad = [];
 foreach ($en as $key => $text) {
@@ -887,7 +890,7 @@ foreach ($en as $key => $text) {
         $bad[] = $key;
     }
 }
-same('errors.php: same :placeholders in en and pt_BR', [], $bad);
+same('errors.php: same :placeholders in en and pt', [], $bad);
 
 require __DIR__.'/smoke-wave2.php';
 

@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-01
+
+### Fixed
+
+- **Screens showed raw keys (`account.title`) for every non-English user.** Pterodactyl v2.0.0-beta.4 requests
+  `locale=pt+en` (the user's language plus the `en` fallback) from its translation endpoint, which only accepts one
+  two-letter code, so the request fails. The frontend no longer uses the panel's loader: it reads the new
+  `GET /api/client/extensions/empire-mcp/messages` (user's language merged over English, `private, max-age=300` and
+  ETag), shows the panel's spinner while loading and falls back to the bundled English if the request fails.
+- Lang directory renamed `pt_BR` to `pt` (the panel only accepts two-letter locales); `pt_BR`, `pt-BR` and `pt_PT`
+  users map to `pt`, any `xx_YY` to `xx`, unknown languages to `en`.
+- `list_servers` hid servers a root admin reaches only as administrator: new `scope` (`mine` default, `all` for root
+  admins, via `type=admin-all`); every server is marked owner / subuser / administrator access. `server_details` says
+  "administrator access" instead of "you are a subuser" for a non-owner holding `*`.
+- `list_backups` showed FAILED while a backup was still running: FAILED only once `completed_at` is set.
+- `server_activity` returned the oldest records first: now newest first (`sort=-timestamp`).
+- `power` with `wait_for` no longer says "check server_status in a few seconds" after it already waited.
+- `list_files` (and every size shown) prints sizes under 1 KB in bytes (`512 B`, not `0.5 KB`).
+- `create_database` and `rotate_database_password` warn not to paste the password elsewhere.
+- `upload_file_url` explains that a proxy in front of the node may cap each file (for example 100 MB behind
+  Cloudflare) and suggests SFTP for bigger files.
+
 ## [0.1.0] - unreleased
 
 ### Added

@@ -1,10 +1,11 @@
+import { useMessages } from '../messages';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Dialog, Spinner, fromNow, httpErrorToHuman, toast, useExtensionTranslation } from '@pterodactyl/sdk';
+import { Button, Card, Dialog, Spinner, fromNow, httpErrorToHuman, toast } from '@pterodactyl/sdk';
 import { deleteConnection, getConnections, keys, type Connection } from '../api';
 
 export default function ConnectionsCard() {
-    const { t } = useExtensionTranslation('messages');
+    const { t } = useMessages();
     const queryClient = useQueryClient();
     const [target, setTarget] = useState<Connection | null>(null);
     const list = useQuery({ queryKey: keys.connections, queryFn: getConnections });
