@@ -1,0 +1,45 @@
+{
+    "$schema": "./node_modules/@pterodactyl/sdk/manifest.schema.json",
+    "id": "empire-mcp",
+    "name": "EmpirePanel MCP",
+    "version": "0.1.3",
+    "description": "Remote MCP server: users connect AI agents to their game servers with browser sign-in and per-user controls.",
+    "author": "EmpireCommunity",
+    "icon": "bot",
+    "requires": {
+        "panel": "^2.0.0-beta.2",
+        "sdk": ">=2.0.0-beta.6 <3.0",
+        "php": "^8.3"
+    },
+    "provider": "EmpireMcp\\EmpireMcpProvider",
+    "autoload": {
+        "EmpireMcp\\": "src"
+    },
+    "routes": {
+        "root": ["mcp"]
+    },
+    "ui": {
+        "entry": "dist/client.js",
+        "mode": "native",
+        "prefix": "emcp",
+        "screens": [
+            {
+                "id": "account-mcp",
+                "area": "account",
+                "path": "mcp",
+                "nav": { "label": "AI Agent", "icon": "bot" }
+            },
+            {
+                "id": "account-mcp-authorize",
+                "area": "account",
+                "path": "mcp/authorize/$request"
+            },
+            {
+                "id": "admin-mcp",
+                "area": "admin",
+                "path": "mcp",
+                "nav": { "label": "MCP", "icon": "bot" }
+            }
+        ]
+    }
+}

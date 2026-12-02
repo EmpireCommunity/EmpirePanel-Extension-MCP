@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PANEL_TAG: v2.0.0-beta.4
+  PANEL_IMAGE: ghcr.io/pterodactyl/panel:v2.0.0-beta.4
+  PTERODACTYL_PANEL_PATH: .panel
+
+jobs:
+  frontend:
+    name: Frontend (typecheck, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # @pterodactyl/sdk is not on npm: it is linked from the panel at the tag this extension targets.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pterodactyl/panel
+          ref: ${{ env.PANEL_TAG }}
+          path: .panel
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            .panel/package-lock.json
+      # Installs both dependency trees with --ignore-scripts, builds the SDK runtime and links the SDK.
+      - run: SETUP_PANEL=1 npm run setup
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  php:
+    name: PHP lint and tests (panel image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Legal files shipped in the package match the repository root
+        run: |
+          cmp LICENSE resources/legal/LICENSE
+          cmp THIRD_PARTY_NOTICES.md resources/legal/THIRD_PARTY_NOTICES.md
+      - name: php -l on every PHP file
+        run: |
+          docker run --rm --network none --entrypoint sh -v "$PWD:/ext:ro" -w /ext "$PANEL_IMAGE" -c \
+            'find . -name "*.php" -not -path "./node_modules/*" -not -path "./vendor/*" -not -path "./.panel/*" -print0 | xargs -0 -n1 php -l && echo "all PHP files parse"'
+      - name: PHP tests (panel image, no network, in-memory sqlite)
+        run: |
+          for t in tests/smoke.php tests/Tools/run.php tests/Tools/admin.php tests/OAuth/oauth-flow.php tests/OAuth/discovery.php tests/lang.php tests/Integration/boot.php; do
+            echo "==> $t"
+            docker run --rm --network none --entrypoint php -v "$PWD:/ext:ro" -w /ext \
+              -e CACHE_STORE=array -e CACHE_DRIVER=array -e SESSION_DRIVER=array -e QUEUE_CONNECTION=sync \
+              -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: "$PANEL_IMAGE" "$t"
+          done

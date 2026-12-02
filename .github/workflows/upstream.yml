@@ -1,0 +1,59 @@
+name: Upstream panel check
+
+# Weekly (and on demand): does every Pterodactyl\ class this extension names still exist in the newest 2.0 panel
+# release and in 2.0-develop? Catches upstream renames before a user hits them. The check is a text scan
+# (scripts/upstream-classes.php), no panel is booted and nothing from the panel is executed.
+# Idea adapted from the upstream job of jackh54/pterodactyl-panel-mcp (MIT), see THIRD_PARTY_NOTICES.md.
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  classes:
+    name: Classes exist in ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [latest-2.0-tag, 2.0-develop]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve the panel ref
+        id: ref
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          repo=https://github.com/pterodactyl/panel
+          if [ "$TARGET" = "latest-2.0-tag" ]; then
+            # Newest v2.0.* tag; "~" makes pre-releases (v2.0.0-beta.4) sort before the final v2.0.0.
+            ref=$(git ls-remote --tags --refs "$repo" 'refs/tags/v2.0.*' | sed 's#.*refs/tags/##' | sed 's/-/~/' | sort -V | sed 's/~/-/' | tail -n 1)
+          else
+            ref=$(git ls-remote --heads "$repo" "refs/heads/$TARGET" | sed 's#.*refs/heads/##' | head -n 1)
+          fi
+          if [ -z "$ref" ]; then
+            echo "No ref found for $TARGET (it may not exist yet); nothing to check."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Checking against $ref"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch the panel's app/ folder only
+        if: steps.ref.outputs.found == 'true'
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          set -eu
+          git clone --quiet --depth 1 --filter=blob:none --sparse --branch "$REF" https://github.com/pterodactyl/panel .panel
+          git -C .panel sparse-checkout set app
+      - name: Every Pterodactyl class the extension names exists
+        if: steps.ref.outputs.found == 'true'
+        run: php scripts/upstream-classes.php .panel
