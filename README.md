@@ -101,7 +101,9 @@ on the same screen. Per-client instructions are in [docs/clients.md](docs/client
 
 ## Install
 
-Download the `.pteroext` file from the releases page, then either:
+Get the `.pteroext` package: the ready-to-install file is distributed on BuiltByBit, or build it yourself from this
+source with `scripts/package.sh` (see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)). GitHub releases contain the source
+code only. Then either:
 
 - **Admin → Extensions → Install**, choose the file, tick **Enable after install**; or
 - on the panel host:

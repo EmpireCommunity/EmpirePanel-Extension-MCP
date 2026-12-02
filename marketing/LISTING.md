@@ -4,14 +4,14 @@
 `EmpirePanel MCP - AI Assistant`  (30 characters)
 
 ## Short tagline
-Your game servers, run by your AI assistant — with your permissions. Free and open source.
+Your game servers, run by your AI assistant — with your permissions. Open source (GPL-3.0).
 
 ## Category / tags
 - Category: Pterodactyl (Extensions / Addons for Pterodactyl panel); fallback: Software > Panels / Tools.
-- Tags: pterodactyl, pterodactyl 2.0, extension, mcp, model context protocol, ai, ai assistant, claude, cursor, codex, game server, automation, oauth, open source, free
+- Tags: pterodactyl, pterodactyl 2.0, extension, mcp, model context protocol, ai, ai assistant, claude, cursor, codex, game server, automation, oauth, open source
 
 ## Price
-Free (GPL-3.0)
+US$ 5.00 (the code itself stays free on GitHub under GPL-3.0)
 
 ## Description (BBCode)
 ```bbcode
@@ -20,7 +20,7 @@ Free (GPL-3.0)
 
 [B]EmpirePanel MCP[/B] turns your Pterodactyl 2.0 panel into a remote [URL='https://modelcontextprotocol.io']Model Context Protocol[/URL] (MCP) server. Your users connect an AI assistant (Claude Code, Claude Desktop / claude.ai, Cursor, VS Code, Codex, Gemini CLI or any MCP client) to the game servers they already have, sign in from the browser, and ask things like [I]"Start the CS server and tell me when it's ready"[/I] or [I]"Make a backup, then update the modpack"[/I].
 
-[B]Free and open source (GPL-3.0). English and Brazilian Portuguese.[/B]
+[B]Open source (GPL-3.0): the full source is free on GitHub; this listing gives you the ready-to-install package, updates here and support, and funds development.[/B] English and Brazilian Portuguese.
 
 [SIZE=5][B]Highlights[/B][/SIZE]
 [LIST]
@@ -67,4 +67,18 @@ GPL-3.0. Source: [URL]https://github.com/EmpireCommunity/EmpirePanel-Extension-M
 ```
 
 ## Image order for upload
-1. `out/cover.png` (cover) 2. `out/icon.png` (icon) 3. gallery `out/slide-01.png` ... `slide-08.png`. Optional wide banner: `out/banner-1024x350.png`.
+1. `out/cover-2000x1000.png` (cover, 2:1) 2. `out/icon.png` (icon) 3. gallery `out/slide-01.png` ... `slide-08.png`. Optional wide banner: `out/banner-1024x350.png`.
+
+## Form fields (BuiltByBit Pterodactyl v2 extension form) — suggested answers
+- **summary**: Connect Claude, Cursor or any AI assistant to your game servers, with browser sign-in and your own permissions.
+- **dependencies**: Pterodactyl Panel 2.0.0-beta.2+ (tested on beta.4), PHP 8.3+, an MCP client with remote server + OAuth support (Claude Code, Claude Desktop/claude.ai, Cursor, VS Code, Codex, Gemini CLI)
+- **languages**: English, Portuguese (Brazilian)
+- **ptero_addons_type**: Extension (panel extension)
+- **ptero_v2_version**: 2.0 (2.0.0-beta.2 or newer; tested on beta.4)
+- **source**: Yes — full source on GitHub (https://github.com/EmpireCommunity/EmpirePanel-Extension-MCP), GPL-3.0
+- **unobfuscated**: Yes
+- **drm_free**: Yes (no license checks, no phone-home)
+- **websites_supported_games**: Any game server managed by the panel (game-agnostic: it uses the panel's own API; tested live with Minecraft (NeoForge) and Counter-Strike 1.6). If the form forces a list, tick the games you want to list — every egg works the same way.
+- **credit_original**: Yes. Parts were adapted, with attribution, from two MIT-licensed projects: "Panel MCP" by PandaScript (https://github.com/jackh54/pterodactyl-panel-mcp) and "MCP for AI Assistants" by Izuna Seikatsu (https://github.com/CCBlueX/Pterodactyl-Extension-MCP). Licenses and credits are in THIRD_PARTY_NOTICES.md in the repository.
+- **ai_use_product** (owner decides the checkbox; suggested explanation if "yes"): The code, tests and docs were written with AI coding agents (Claude), directed and reviewed by the owner and tested live on a production panel.
+- **ai_use_marketing** (owner decides the checkbox; suggested explanation if "yes"): The listing text and images (cover, icon, gallery) were produced with AI coding agents (Claude) from the real product and real screenshots of the panel, and reviewed by the owner. Screenshots are unedited.

@@ -46,7 +46,7 @@ All notable changes to this project are documented here. The format follows
 - `upload_file_url` explains that a proxy in front of the node may cap each file (for example 100 MB behind
   Cloudflare) and suggests SFTP for bigger files.
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-01
 
 ### Added
 

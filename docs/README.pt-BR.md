@@ -96,7 +96,9 @@ As telas aparecem no idioma do painel; estas estão em inglês.
 
 ## Instalação
 
-Baixe o arquivo `.pteroext` na página de versões e então faça uma destas opções:
+Pegue o pacote `.pteroext`: o arquivo pronto para instalar é distribuído no BuiltByBit, ou gere você mesmo a partir
+deste código com `scripts/package.sh` (veja [DEVELOPMENT.md](DEVELOPMENT.md)). As versões do GitHub trazem só o código.
+Depois faça uma destas opções:
 
 - **Admin → Extensions → Install**, escolha o arquivo e marque **Enable after install**; ou
 - no servidor do painel:
